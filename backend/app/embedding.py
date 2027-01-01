@@ -55,6 +55,20 @@ class FastEmbedVectorService:
         except ValueError:
             return str(uuid5(NAMESPACE_URL, chunk_id))
 
+    def embed_query(self, text: str) -> list[float]:
+        """把检索问题编码成向量：FastEmbed 的 `TextEmbedding.embed` 返回生成器，
+        这里收成一条并校验维度，供 `llm/tools.py` 的检索工具复用。"""
+        model = self._get_model()
+        vectors = list(model.embed([text], batch_size=1))
+        if not vectors:
+            raise ValueError("Embedding model returned no vector")
+        values = [float(value) for value in vectors[0]]
+        if len(values) != self.dimensions:
+            raise ValueError(
+                f"Embedding dimension {len(values)} does not match {self.dimensions}"
+            )
+        return values
+
     def embed_and_upsert(
         self,
         document_id: str,

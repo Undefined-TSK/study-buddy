@@ -5,7 +5,7 @@
 """
 
 from datetime import UTC, date, datetime
-from typing import Annotated, Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 
@@ -23,8 +23,6 @@ DocumentStatus = Literal[
 ]
 PageStatus = Literal["ready_text", "needs_ocr", "needs_advanced_parse", "blank"]
 
-T = TypeVar("T")
-
 
 class ErrorBody(BaseModel):
     code: str = Field(description="全大写下划线错误码，见 app/errors.py")
@@ -36,7 +34,7 @@ class ErrorResponse(BaseModel):
     error: ErrorBody
 
 
-class Page(BaseModel, Generic[T]):
+class Page[T](BaseModel):
     items: list[T]
     total: int
     limit: int

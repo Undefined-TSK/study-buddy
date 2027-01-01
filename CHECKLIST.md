@@ -39,8 +39,10 @@
 
 - [x] 分层 `routers → services → repositories → models`，无反向依赖
 - [x] 统一错误信封 `{"error":{"code","message","details"}}`，禁裸 `HTTPException`
-- [x] 错误码共 16 个，全部在 `app/errors.py`（另有 404/兜底分支里生成的 `ROUTE_NOT_FOUND`、`HTTP_<status>`，不是声明式错误码）：`INTERNAL_ERROR`/`VALIDATION_ERROR`/`SPACE_NOT_FOUND`/`SPACE_NAME_TAKEN`/`SPACE_NAME_MISMATCH`/`DOCUMENT_NOT_FOUND`/`DOCUMENT_NAME_TAKEN`/`DOCUMENT_FILE_MISSING`/`UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`INVALID_PDF`/`REVIEW_PAGE_NOT_FOUND`/`STUDY_TASK_NOT_FOUND`/`INGESTION_CONFLICT`/`LLM_NOT_CONFIGURED`/`LLM_REQUEST_FAILED`（本轮 grep 复核）
-- [x] 配置集中在 `app/config.py`，`APP_ENV`/`STORAGE_DIR`/`DATABASE_URL`/`VECTOR_DIMENSIONS` 等启动即校验，非法直接失败
+- [x] 全局 500 兜底处理器补 `logger.exception`（带 `exc_info`），`tests/test_api.py` 断言 500 响应的同时日志里有堆栈
+- [x] 错误码共 17 个，全部在 `app/errors.py`（另有 404/兜底分支里生成的 `ROUTE_NOT_FOUND`、`HTTP_<status>`，不是声明式错误码）：`INTERNAL_ERROR`/`VALIDATION_ERROR`/`SPACE_NOT_FOUND`/`SPACE_NAME_TAKEN`/`SPACE_NAME_MISMATCH`/`DOCUMENT_NOT_FOUND`/`DOCUMENT_NAME_TAKEN`/`DOCUMENT_FILE_MISSING`/`UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`INVALID_PDF`/`REVIEW_PAGE_NOT_FOUND`/`STUDY_TASK_NOT_FOUND`/`INGESTION_CONFLICT`/`CROSS_SPACE_ACCESS`/`LLM_NOT_CONFIGURED`/`LLM_REQUEST_FAILED`（本轮 grep 复核）
+- [x] 配置集中在 `app/config.py`，`APP_ENV`/`STORAGE_DIR`/`DATABASE_URL`/`VECTOR_DIMENSIONS` 等启动即校验，非法直接失败；`APP_VERSION` 已对齐文档版本 `0.6.0`
+- [x] SQLite 连接事件逐个连接设 `PRAGMA foreign_keys=ON`、`journal_mode=WAL`、`busy_timeout=5000`；`tests/test_database.py` 断言新连接 `journal_mode == "wal"`、`busy_timeout == 5000`、`foreign_keys == 1`，并断言 `dispose` 后重连仍生效
 - [x] 迁移 append-only：`0001`/`0002`/`0003`，篡改已发布迁移启动即报错，老库可原地升级
 - [x] 唯一约束落 DB：`spaces.name`、`documents(space_id,name)`、`topics(space_id,title)`、`study_tasks(space_id,scheduled_on,title)`
 - [x] 上传事务：先落盘再提交，失败回滚并删除残留文件
@@ -48,7 +50,7 @@
 - [x] 上传校验：扩展名 + MIME + `%PDF` 头 + 25MB 上限
 - [x] 后台解析队列：进程内单 Worker，状态机 `stored → parsing → ready/partial_ready/needs_review/failed`
 - [x] `POST /api/documents/{id}/reparse` 幂等重解析（`document_id` 为幂等键）
-- [x] 工具注册表已恢复：`backend/app/llm/tools.py` 提供 `ToolSpec`/`ToolRegistry`/`build_space_tools`，只注册空间内只读工具 `search_material`、`list_topics`，每个工具强制带 `space_id`（按 PRD D-21 保留）；**当前仍只有测试覆盖，无生产调用方**，未进入任何真实请求链路
+- [x] 工具注册表 `backend/app/llm/tools.py` 提供 `ToolSpec`/`ToolRegistry`/`build_space_tools`，只注册空间内只读工具 `search_material`、`list_topics`（按 PRD D-21 保留）；**空间改为服务端按请求上下文注入**（`build_space_tools(space_id=...)` 必填），`space_id` 不再出现在模型可见参数表里，模型自带 `space_id` 一律 403 `CROSS_SPACE_ACCESS`，注入的空间不存在则 404 `SPACE_NOT_FOUND`；检索向量走 `FastEmbedVectorService.embed_query`（真实 `TextEmbedding.embed`，非虚构的 `embed()`）；**当前仍只有测试覆盖，无生产调用方**，未进入任何真实请求链路
 
 ## 4 前端
 
@@ -96,17 +98,19 @@
 
 ## 7 测试
 
-- [x] `pytest` 53 项全部通过（本轮 Windows 11 + Python 3.12 复跑；扩容前的 49 项也曾在 3.12 Linux 环境跑通）
+- [x] `pytest` 61 项全部通过（本轮 Windows 11 + Python 3.12 复跑；扩容前的 49/53 项也曾在 3.12 环境跑通）
 - [x] 导入健康检查 2 项：模块导入、类体注解不得被同名方法遮蔽（正反向验证，移除修复后能抓到 5 处）
 - [x] 契约测试 3 项（快照、路由、类型漂移）
 - [x] 迁移测试 3 项（顺序幂等、篡改拦截、老库升级）
+- [x] SQLite 连接测试 2 项（WAL/busy_timeout/外键生效、重连仍生效）
+- [x] 全局 500 处理器 1 项（错误信封 + 堆栈落日志）
 - [x] 集成测试：唯一冲突、分页、级联删除、空间隔离、状态流转
 - [x] LLM 客户端 5 项（结构化输出、schema 降级、非法 JSON、服务端 5xx、未配置）
-- [x] 工具注册表 2 项（重复注册与未知工具被拒、空间工具集只暴露只读工具）
+- [x] 工具注册表 5 项，全部行为断言（重复注册与未知工具被拒、检索真跑一次命中限定在当前空间、考点只返回当前空间、模型自带 `space_id` 被 403 拒绝、注入空间不存在被 404 拒绝）；嵌入侧 2 项（`embed_query` 走 `TextEmbedding.embed`、维度不符报错）
 - [x] 视觉解析 7 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错）
 - [x] lint 基线钉在 `backend/pyproject.toml`：`ruff check app tests` 全绿（E/F/I/UP/B/SIM/RUF，豁免 B008 与迁移文件 E501）
 - [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；本轮复跑 7/7 全绿（退出码 0，契约无漂移）
-- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 62 个文件 0 命中
+- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 70 个文件 0 命中
 - [x] 前端组件测试 18 例 / 6 文件（`vitest` + jsdom + `@testing-library/react`）：四面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验；重复文案用 `within` 按行收窄（提交 `0e8ac09`，本机 `npm run test` 全绿）
 - [x] Playwright E2E 3 条打真实后端（提交 `0e8ac09`，实测记录见 `7fba994`）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
 

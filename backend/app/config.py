@@ -10,7 +10,7 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_STORAGE_DIR = BACKEND_DIR / "storage"
 DEFAULT_MODELS_DIR = DEFAULT_STORAGE_DIR / "models"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.6.0"
 VALID_ENVS = ("dev", "staging", "prod")
 
 

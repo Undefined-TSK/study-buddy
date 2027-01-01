@@ -242,3 +242,41 @@ def test_embedding_service_upserts_only_material_with_isolation_payload(tmp_path
         assert store.client.count(SPACE_PROFILE_COLLECTION, exact=True).count == 0
     finally:
         store.close()
+
+
+def test_embed_query_goes_through_fastembed_text_embedding(tmp_path: Path):
+    store = VectorStore(tmp_path / "qdrant", 512)
+    calls: list[tuple[list[str], int]] = []
+
+    class FakeModel:
+        def embed(self, texts, batch_size):
+            calls.append((list(texts), batch_size))
+            return iter([[0.5] * 512 for _ in texts])
+
+    service = FastEmbedVectorService(store, tmp_path / "models")
+    service._model = FakeModel()
+    try:
+        vector = service.embed_query("定积分的定义")
+
+        assert calls == [(["定积分的定义"], 1)]
+        assert len(vector) == 512
+        assert vector[0] == 0.5
+    finally:
+        store.close()
+
+
+def test_embed_query_rejects_vector_with_wrong_dimensions(tmp_path: Path):
+    store = VectorStore(tmp_path / "qdrant", 512)
+
+    class WrongModel:
+        def embed(self, texts, batch_size):
+            return iter([[0.5] * 8 for _ in texts])
+
+    service = FastEmbedVectorService(store, tmp_path / "models")
+    service._model = WrongModel()
+    try:
+        with pytest.raises(ValueError, match="does not match 512"):
+            service.embed_query("定积分的定义")
+    finally:
+        store.close()
+

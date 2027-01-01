@@ -1,11 +1,16 @@
 import json
+from pathlib import Path
 
 import httpx
 import pytest
 from app.config import Settings
-from app.errors import LlmNotConfigured, LlmRequestFailed
+from app.errors import CrossSpaceAccess, LlmNotConfigured, LlmRequestFailed, SpaceNotFound
 from app.llm.client import LlmClient
 from app.llm.tools import ToolRegistry, build_space_tools
+from app.vector_store import MATERIAL_COLLECTION, VectorStore
+from qdrant_client import models
+
+TEST_DIMENSIONS = 8
 
 
 def make_client(handler) -> LlmClient:
@@ -100,7 +105,19 @@ def test_tool_registry_rejects_duplicates_and_unknown_calls():
         registry.call("missing", {})
 
 
-def test_space_tools_expose_scoped_read_only_tools(tmp_path):
+class StubEmbedding:
+    """注入边界：只替换真实的 FastEmbed 编码，检索链路其余部分都跑真实现。"""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def embed_query(self, text: str) -> list[float]:
+        self.calls.append(text)
+        return [0.1] * TEST_DIMENSIONS
+
+
+@pytest.fixture
+def tools_env(tmp_path: Path):
     from app.migrations import apply_migrations
     from app.models import Space, Topic
     from sqlalchemy import create_engine
@@ -108,30 +125,112 @@ def test_space_tools_expose_scoped_read_only_tools(tmp_path):
 
     engine = create_engine(f"sqlite:///{tmp_path / 'tools.db'}")
     apply_migrations(engine)
-    with Session(engine) as session:
-        space = Space(id="space-1", name="高数")
-        session.add(space)
-        session.add(
-            Topic(
-                id="topic-1",
-                space_id="space-1",
-                title="定积分",
-                weight=80,
-                source="local",
-                page_refs=[3],
-                document_ids=["doc-1"],
-            )
+    session = Session(engine)
+    session.add_all(
+        [Space(id="space-1", name="高数"), Space(id="space-2", name="线代")]
+    )
+    session.add(
+        Topic(
+            id="topic-1",
+            space_id="space-1",
+            title="定积分",
+            weight=80,
+            source="local",
+            page_refs=[3],
+            document_ids=["doc-1"],
         )
-        session.commit()
+    )
+    session.commit()
 
-        registry = build_space_tools(session=session, vector_store=None)
-        names = registry.names()
-        assert names == ["list_topics", "search_material"]
-        assert all(not tool["function"]["name"].startswith("delete") for tool in registry.specs())
+    store = VectorStore(tmp_path / "qdrant", TEST_DIMENSIONS)
+    store.client.upsert(
+        collection_name=MATERIAL_COLLECTION,
+        points=[
+            models.PointStruct(
+                id=1,
+                vector=[0.1] * TEST_DIMENSIONS,
+                payload={
+                    "space_id": "space-1",
+                    "document_id": "doc-1",
+                    "page_start": 3,
+                    "text": "定积分的定义是把曲边梯形拆成细条求和。",
+                },
+            ),
+            models.PointStruct(
+                id=2,
+                vector=[0.1] * TEST_DIMENSIONS,
+                payload={
+                    "space_id": "space-2",
+                    "document_id": "doc-9",
+                    "page_start": 1,
+                    "text": "矩阵的秩等于行阶梯形非零行数。",
+                },
+            ),
+        ],
+        wait=True,
+    )
+    try:
+        yield session, store
+    finally:
+        store.close()
+        session.close()
 
-        result = registry.call("list_topics", {"space_id": "space-1"})
-        assert result["topics"][0]["title"] == "定积分"
-        assert result["topics"][0]["page_refs"] == [3]
 
-        other = registry.call("list_topics", {"space_id": "space-2"})
-        assert other["topics"] == []
+def test_search_material_runs_once_and_returns_hits_of_the_injected_space(tools_env):
+    session, store = tools_env
+    embedding = StubEmbedding()
+    registry = build_space_tools(
+        session=session, vector_store=store, space_id="space-1", embedding_service=embedding
+    )
+
+    result = registry.call("search_material", {"query": "定积分", "limit": 5})
+
+    assert embedding.calls == ["定积分"]
+    assert [hit["document_id"] for hit in result["hits"]] == ["doc-1"]
+    assert result["hits"][0]["page"] == 3
+    assert result["hits"][0]["text"].startswith("定积分")
+    for tool in registry.specs():
+        properties = tool["function"]["parameters"]["properties"]
+        assert "space_id" not in properties, "空间不能由模型传参"
+
+
+def test_list_topics_returns_only_current_space_topics(tools_env):
+    session, store = tools_env
+    registry = build_space_tools(
+        session=session, vector_store=store, space_id="space-1", embedding_service=StubEmbedding()
+    )
+
+    result = registry.call("list_topics", {"limit": 10})
+
+    assert [topic["title"] for topic in result["topics"]] == ["定积分"]
+    assert result["topics"][0]["page_refs"] == [3]
+
+
+def test_tools_reject_model_supplied_space_id(tools_env):
+    session, store = tools_env
+    registry = build_space_tools(
+        session=session, vector_store=store, space_id="space-1", embedding_service=StubEmbedding()
+    )
+
+    with pytest.raises(CrossSpaceAccess) as error:
+        registry.call("list_topics", {"space_id": "space-2"})
+    assert error.value.code == "CROSS_SPACE_ACCESS"
+    assert error.value.status_code == 403
+
+    with pytest.raises(CrossSpaceAccess):
+        registry.call("search_material", {"space_id": "space-2", "query": "矩阵"})
+
+
+def test_tools_refuse_space_outside_the_request_context(tools_env):
+    session, store = tools_env
+    registry = build_space_tools(
+        session=session,
+        vector_store=store,
+        space_id="space-missing",
+        embedding_service=StubEmbedding(),
+    )
+
+    with pytest.raises(SpaceNotFound):
+        registry.call("list_topics", {})
+    with pytest.raises(SpaceNotFound):
+        registry.call("search_material", {"query": "定积分"})

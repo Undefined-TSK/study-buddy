@@ -4,12 +4,15 @@
 {"error": {"code": "...", "message": "...", "details": {...}}}
 """
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
@@ -121,6 +124,12 @@ class IngestionConflict(AppError):
     message = "该资料正在解析中，请稍后再试。"
 
 
+class CrossSpaceAccess(AppError):
+    code = "CROSS_SPACE_ACCESS"
+    status_code = 403
+    message = "禁止跨空间访问，当前请求只允许访问所属空间。"
+
+
 class LlmNotConfigured(AppError):
     code = "LLM_NOT_CONFIGURED"
     status_code = 503
@@ -170,7 +179,10 @@ def register_error_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def handle_unexpected(_request: Request, exc: Exception) -> JSONResponse:
+    async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception(
+            "未处理异常 %s %s", request.method, request.url.path, exc_info=exc
+        )
         return JSONResponse(
             status_code=500,
             content=error_payload(

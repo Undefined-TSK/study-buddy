@@ -1,10 +1,13 @@
+import logging
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 from app.config import Settings
+from app.errors import register_error_handlers
 from app.main import create_app
 from app.models import Agent, Document, Space
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from qdrant_client import models
 from sqlalchemy import func, select
@@ -363,3 +366,23 @@ def test_document_rename_content_reparse_and_delete(
     assert not document_path.exists()
     assert vector_store.client.retrieve("material_vectors", ids=[9]) == []
     assert client.get(f"/api/spaces/{space['id']}/documents").json()["items"] == []
+
+
+def test_unexpected_error_returns_envelope_and_logs_traceback(caplog):
+    app = FastAPI()
+    register_error_handlers(app)
+
+    @app.get("/api/boom")
+    def boom() -> None:
+        raise RuntimeError("模拟未处理异常")
+
+    with (
+        TestClient(app, raise_server_exceptions=False) as test_client,
+        caplog.at_level(logging.ERROR),
+    ):
+        response = test_client.get("/api/boom")
+
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+    assert any(record.exc_info for record in caplog.records), "500 必须带堆栈落日志"
+    assert "RuntimeError" in caplog.text
