@@ -147,7 +147,7 @@
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
-- [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `ec17076`；旧文里记的 `4537d17` 在库中不存在，已纠正）
+- [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `81da615`；旧文里记的 `4537d17` 在库中不存在，已纠正。回填本行提交号的那次提交只改这一行，`git log -1` 看到的是它）
 - [x] 本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
 - [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿，当时 49 项测试通过；本轮复跑 `pytest` 为 53 项通过
