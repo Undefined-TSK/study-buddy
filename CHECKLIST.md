@@ -28,9 +28,9 @@
 
 ## 2 接口契约
 
-- [x] `backend/app/schemas.py` 为契约唯一来源，共 31 条路径（含 05–10 的 mastery / errors / explain / tutoring / verify / mock-exams / flashcards 等 16 条）
+- [x] `backend/app/schemas.py` 为契约唯一来源，共 32 条路径 / 39 个操作（含 05–10 的 mastery / errors / explain / tutoring / verify / mock-exams / flashcards 等 16 条，以及 Agent 独立改名 `PATCH /api/spaces/{space_id}/agent`）
 - [x] `scripts/export_contract.py` 导出 `contracts/openapi.json`
-- [x] `frontend/scripts/generate-contract.mjs` 生成 60 个 TS 类型
+- [x] `frontend/scripts/generate-contract.mjs` 生成 62 个 TS 类型
 - [x] `frontend/src/types.ts` 只做再导出，手写接口类型已删净
 - [x] 前端路由用 `buildPath("/api/...")` + `ApiRoute` 字面量约束，幻影接口编译期报错
 - [x] 契约测试：快照一致、路由存在、生成类型不漂移（3 项）
@@ -60,7 +60,11 @@
 - [x] 资料列表统一显示「待复核」状态、页数、入库段数、未纳入检索页数与失败原因（`partial_ready` 与 `needs_review` 同一状态口径）
 - [x] 解析中自动轮询刷新（2.5s），完成后停止
 - [x] 上传、重命名、删除、重解析、查看原文、查看待复核页
-- [x] 待复核页查看器（`ReviewPagesDialog.tsx`）：按 `GET /api/documents/{id}/ingestion` 的真实风险页逐页翻页，显示文档页码、页状态与隔离原因，支持上一页/下一页与键盘左右键；不修改解析结果；2027-01-01 真实浏览器实测三份资料（19/23/25 张）全部加载成功、无 404、无控制台报错
+- [x] 待复核页查看器（`ReviewPagesDialog.tsx`）：按 `GET /api/documents/{id}/ingestion` 的真实风险页逐页翻页，显示文档页码、页状态与隔离原因，支持上一页/下一页与键盘左右键；不修改解析结果；固定高度 `.review-image-frame`，加载/翻页时显示页面草图骨架占位（纸张轮廓 + 文本行 + 进度提示），图片绝对定位铺满画框并 `object-fit: contain`，外层高度不跳变；2027-01-01 真实浏览器实测三份资料（19/23/25 张）全部加载成功、无 404、无控制台报错；1400×900 视口下加载/加载完成/翻页时画框高度均为 504px，1200×900 的整页图完整显示不裁切
+- [x] 智能体展示名：创建空间时默认等于空间名；卡片标题显示真实 `agent.display_name`，旁有铅笔图标按钮可单独改名（`PATCH /api/spaces/{space_id}/agent`），改空间名只在智能体未单独改名时跟随；已移除卡片上方的「下一步：分析考点」标签
+- [x] 设置入口：侧栏「设置」打开 `SettingsDialog`；外观主题（跟随系统/浅色/深色）与界面动效（跟随系统/减少动效）写入 `localStorage` 的 `study-buddy:appearance`，通过 `data-theme` / `data-motion` 驱动样式，刷新后保持；不写空间数据库（D-23）
+- [x] PDF 文件图标：列表行使用独立 SVG 文档形（圆角页面轮廓 + 右上独立折角 + PDF 字样），不再依赖伪元素折角
+- [x] 一致性审计（2027-01-01）：OpenAPI 32 条路径 / 39 个操作与 `api.ts` 逐条对照；仅 `/api/health`（基础设施）与 `/api/spaces/{space_id}/practice/sessions`、`/submit`（后端保留契约能力，仅测试调用，前端未封装）未在 `api.ts` 封装，其余全部覆盖；SQLite 已应用迁移 `0001–0004`，11 张业务表与 `models.py` 对齐；本地真实空间 Agent 展示名与空间名一致
 - [x] 考点列表：权重条、页码出处、原文摘录、来源标记（本地/模型）
 - [x] 计划面板：天数 + 开始日期生成、按日分组、点击勾选完成
 - [x] 画像表单：考试日期、每日分钟、基础自评、薄弱考点多选、备注
@@ -69,10 +73,10 @@
 - [x] 浏览器实测：四标签切换正常，控制台零报错
 - [x] 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`）实测四种行为：带参数打开直达工作台、刷新后仍是同一空间不丢状态、后退回欢迎页/前进回工作台、不存在的 id 显示「找不到这个学习空间」且只能返回列表（用 `replaceState` 换掉坏记录，后退不会再打开）；用查询参数而非路径，因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`
 - [x] 色值收敛：`styles.css` 现有 27 个语义令牌（`:root` 27 条含 `--serif` 与两个 `*-rgb` 通道，深色覆盖 26 条），令牌定义行之外无裸十六进制与 `rgba()`（本轮 grep 复核，组件内 0 处；收敛前的「113 个裸十六进制 + 16 处 `rgba()`」为当时统计）
-- [x] 深色模式跟随系统：`@media (prefers-color-scheme: dark)` 只翻转令牌值，`theme-color` 与 `color-scheme` 同步
+- [x] 深色模式跟随系统并支持显式切换：`@media (prefers-color-scheme: dark)` 只翻转令牌值，`:root[data-theme="dark"]` / `:root[data-theme="light"]` 覆盖设置页选择，`theme-color` 与 `color-scheme` 同步
 - [x] 对比度实测：代码里实际出现的 19 组「文字/底色」令牌组合，浅色与深色两套下全部 ≥ 4.5:1（WCAG AA）；本轮新增样式只用语义令牌，无裸色值与 `rgba()`
 - [x] 焦点态保留 `outline: 3px solid` + `offset 3px`，描边色改为令牌，深色下同样可见
-- [x] `prefers-reduced-motion` 关闭动画与过渡；`(pointer: coarse)` 下交互目标抬到 40×40
+- [x] `prefers-reduced-motion` 与 `:root[data-motion="reduced"]` 关闭动画与过渡；`(pointer: coarse)` 下交互目标抬到 40×40
 - [~] 间距未统一刻度：实际取值 1–50px 手调，未收敛到 4px 体系；改动会牵动全部布局，留给独立设计轮次
 
 ## 5 解析与向量
@@ -114,7 +118,7 @@
 
 ## 7 测试
 
-- [x] `pytest` 73 项全部通过（2027-01-01 Windows 11 + Python 3.12 复跑；含 `test_practice.py` 10 项覆盖 05–10、空间隔离与复核回归，以及风险页详情接口回归）
+- [x] `pytest` 74 项全部通过（2027-01-01 Windows 11 + Python 3.12 复跑；含 `test_practice.py` 10 项覆盖 05–10、空间隔离与复核回归、风险页详情接口回归，以及 Agent 独立改名回归 `test_agent_rename_is_independent_and_survives_space_rename`）
 - [x] 导入健康检查 2 项：模块导入、类体注解不得被同名方法遮蔽（正反向验证，移除修复后能抓到 5 处）
 - [x] 契约测试 3 项（快照、路由、类型漂移）
 - [x] 迁移测试 3 项（顺序幂等、篡改拦截、老库升级）
@@ -126,10 +130,10 @@
 - [x] 视觉解析 7 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错）
 - [x] lint 基线钉在 `backend/pyproject.toml`：`ruff check app tests` 全绿（E/F/I/UP/B/SIM/RUF，豁免 B008 与迁移文件 E501）
 - [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；本轮复跑 7/7 全绿（退出码 0，契约无漂移）
-- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 86 个文件 0 命中
-- [x] 前端组件测试 31 例 / 9 文件（`vitest` + jsdom + `@testing-library/react`）：六面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验、待复核页查看器（翻页/键盘/失败重试/空态）、练习闭环（讲透/讲题/验算/错题重练/模拟卷/切换考点收口会话）与抽背卡自评；重复文案用 `within` 按行收窄（2027-01-01 本机 `npm run test` 全绿）
-- [x] Playwright E2E 6 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`；2027-01-01 补齐练习/抽背卡后复跑 6 passed）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环、练习面板闭环（讲透/讲题/验算/错题重练/模拟卷）、抽背卡生成/翻面自评/刷新持久化；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
-- [x] 练习与抽背卡面板的 Playwright E2E 已补齐（2027-01-01，`frontend/e2e/practice-panels.spec.ts`）：真实后端建空间/上传/解析/归纳后，从界面走通讲透、1v1 讲题（答对并结束）、高数验算错题进错题本并重练攻克、模拟卷生成作答批改；抽背卡生成、显示答案、记得自评后刷新仍生效；`npm run test:e2e` 6 passed
+- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 88 个文件 0 命中
+- [x] 前端组件测试 33 例 / 9 文件（`vitest` + jsdom + `@testing-library/react`）：六面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验、待复核页查看器（草图骨架/翻页/键盘/失败重试/空态）、智能体默认同名与独立改名、设置切换主题/减少动效并持久化、练习闭环（讲透/讲题/验算/错题重练/模拟卷/切换考点收口会话）与抽背卡自评；重复文案用 `within` 按行收窄（2027-01-01 本机 `npm run test` 全绿）
+- [x] Playwright E2E 7 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`；2027-01-01 补齐练习/抽背卡与新验收修复后复跑 7 passed）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒，校验 PDF 文档形与折角 SVG）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环、智能体默认同名与独立改名且刷新保持、设置切换深色/减少动效且刷新保持、练习面板闭环（讲透/讲题/验算/错题重练/模拟卷）、抽背卡生成/翻面自评/刷新持久化；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
+- [x] 练习与抽背卡面板的 Playwright E2E 已补齐（2027-01-01，`frontend/e2e/practice-panels.spec.ts`）：真实后端建空间/上传/解析/归纳后，从界面走通讲透、1v1 讲题（答对并结束）、高数验算错题进错题本并重练攻克、模拟卷生成作答批改；抽背卡生成、显示答案、记得自评后刷新仍生效；`npm run test:e2e` 7 passed
 
 ## 8 部署
 
@@ -188,7 +192,7 @@
 - [x] 推仓库并在远端真跑一次 CI
 - [x] 步骤 7 前半：包内 28 份 PDF 批量探针（本轮真跑，结论见第 5 节）
 - [ ] 步骤 7 后半：视觉模型实测（无端点，标记未验证）
-- [ ] 步骤 8：深浅色模式、间距刻度统一、动效与无障碍打磨
+- [~] 步骤 8：深浅色模式与减少动效已提供设置入口并可持久化（见第 4 节）；间距刻度统一仍留待独立设计轮次
 - [x] 文档版本统一到 0.6 并补日期（2027-01-01）：`AGENTS.md` / `PRD.md` / `CHECKLIST.md` / `README.md`
 - [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，当时 `origin/main` 同步到 `a874f0f`；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
 - [x] 后端技术债 6 项（WAL/busy_timeout、500 堆栈日志、`requires-python` 收窄到 3.12、工具空间隔离与真实嵌入接口、删死代码 `create_schema`、`APP_VERSION=0.6.0`）已推送 `7b373d1`；远端 CI run [53124544559](https://github.com/Undefined-TSK/study-buddy/actions/runs/53124544559) 的 `quality-gate` 与 `image` 两个 job 均 success
@@ -199,14 +203,16 @@
 - [x] 前端遗留 3 项已处理并推送 `b5a89a7`：①Toast 同屏可见由 4 条降到 3 条、多余折叠成「还有 N 条通知」，不再压住右下角「保存画像」按钮（待读队列上限 12，动效仍为 180ms 入场）；②`frontend/package.json` `version` `0.1.0 → 0.6.0` 与后端对齐（依赖未动）；③`frontend/e2e/__manual-smoke.spec.ts` 在本机工作区不存在（`git status` 与全盘搜索均无命中），既未收编也未删除，仓库无悬空文件。本机 `tsc --noEmit` / `npm run build` / `npm test`（前端 20 项）/ `npm run test:e2e`（3 项）四项全绿
 - [x] 05–10 练习闭环落地（2027-01-01）：后端新增迁移 `0004_practice_chain`、6 个服务（practice/explain/tutoring/verify/exam/flashcard）+ `material_context.py`（错题本逻辑在 `practice_service.py`）、`routers/practice.py` 16 条路由与 10 项测试；前端新增 `PracticePanel.tsx` / `FlashcardsPanel.tsx`、2 个标签页与 8 项组件测试；质量门 7/7 全绿（后端 72、前端 28、扫描 85 个文件 0 命中、契约 31 路径 / 60 类型无漂移）；已推送 `origin/main` 提交 `985eb81`，远端 CI run [53136944277](https://github.com/Undefined-TSK/study-buddy/actions/runs/53136944277) 的 `quality-gate` 与 `image` 两个 job 均 success
 - [ ] 11–13（课程报告/PPT、四六级与考证专项、配置打包迁移）：**未开工**，启动前需用户确认范围
-- [x] 练习/抽背卡的 E2E 与真实浏览器实测：已补齐（见第 7 节，`frontend/e2e/practice-panels.spec.ts`，E2E 6 条通过）
+- [x] 练习/抽背卡的 E2E 与真实浏览器实测：已补齐（见第 7 节，`frontend/e2e/practice-panels.spec.ts`，E2E 7 条通过）
+- [x] 本轮前端验收修复（2027-01-01）：复核页固定画框 + 页面草图骨架（翻页/加载不跳高度、整页图完整可见）、智能体默认同名与独立改名（后端 `PATCH /api/spaces/{space_id}/agent` + 契约 32 路径/62 类型）、移除智能体卡片「下一步」标签、新增设置入口（深色/浅色/跟随系统、减少动效，localStorage 持久化）、重做 PDF 圆角折角图标；已提交推送 `5342889`，质量门 7/7 全绿（后端 74、前端 33、E2E 7、安全扫描 88 个文件 0 命中、2 个 assets、契约 32 路径/62 类型无漂移），远端 CI run [53156200264](https://github.com/Undefined-TSK/study-buddy/actions/runs/53156200264) 的 `quality-gate` 与 `image` 均 success
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
 - [x] 仓库克隆到 `D:\study-buddy`（`main`，克隆时提交 `79a26f3`；验收修复提交 `73c9118`，练习/抽背卡 E2E 提交 `05e5cb4`，本地与 `origin/main` 同步；旧文里记的 `4537d17` 在库中不存在，已纠正）
 - [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
-- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，补练习/抽背卡 E2E 后）七步全绿：`ruff` / `tsc --noEmit` / 后端 73 项 / 前端 31 项（9 个测试文件）/ `vite build` / 安全扫描 86 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 31 路径 / 61 类型无漂移）
+- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，本轮前端验收修复后）七步全绿：`ruff` / `tsc --noEmit` / 后端 74 项 / 前端 33 项（9 个测试文件）/ `vite build` / 安全扫描 88 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 32 路径 / 62 类型无漂移）；浏览器实测复核页画框高度 504px 不跳变、整页图完整显示、设置深色/减少动效持久化、智能体改名刷新保持、无控制台报错
+- [x] 本轮前端验收修复已提交推送 `5342889`，E2E 7 条通过；远端 CI run [53156200264](https://github.com/Undefined-TSK/study-buddy/actions/runs/53156200264) 的 `quality-gate` 与 `image` 均 success；本地 `main` 与 `origin/main` 同步
 - [x] 验收修复已提交推送 `73c9118`，Playwright E2E 4 条通过；远端 CI run [53142328290](https://github.com/Undefined-TSK/study-buddy/actions/runs/53142328290) 的 `quality-gate` 与 `image` 均 success
 - [x] 练习/抽背卡 E2E 补测已提交推送 `05e5cb4`，E2E 6 条通过；远端 CI run [53149040664](https://github.com/Undefined-TSK/study-buddy/actions/runs/53149040664) 的 `quality-gate` 与 `image` 均 success
 - [x] `python scripts/quality_gate.py` 在提交 `c5e6cf2` 上七步全绿：后端 62 项、前端 20 项测试通过，安全扫描 72 个文件命中 0 项，契约无漂移

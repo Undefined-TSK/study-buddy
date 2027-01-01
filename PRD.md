@@ -36,7 +36,7 @@
 | D-03 | 每个空间 1:1 绑定一个 Agent，创建空间时自动生成 |
 | D-04 | 不同空间的资料、考点、任务、画像完全隔离，禁止跨空间读写 |
 | D-05 | 删除空间需输入完整空间名二次确认，永久删除不可恢复 |
-| D-06 | 空间改名同步 Agent 展示名，不重置身份、配置与历史 |
+| D-06 | 创建空间时 Agent 展示名默认等于空间名；支持单独改名（`PATCH /api/spaces/{space_id}/agent`）；空间改名时仅同步仍与旧空间名一致的 Agent，已自定义的名称保留；不重置身份、配置与历史 |
 | D-07 | 资料归属空间，可上传、重命名、删除；同一空间内名称唯一 |
 | D-08 | 首版资料格式仅 PDF，上限 25MB |
 | D-09 | 支持多空间，先围绕单空间验证 |
@@ -49,10 +49,11 @@
 | D-16 | PDF 必须通过质量闸门才可入库，不合格页隔离并渲染待复核页图像 |
 | D-17 | 解析与向量化优先本地执行，不无故上传资料或消耗 Token |
 | D-18 | 项目保持轻量可移植，不引入用不上的依赖 |
-| D-19 | 本轮落地范围仅甲方 14 节中的 01–04：资料入库、考点归纳、每日清单、空间画像 |
+| D-19 | 已落地范围：01–10（01–04 首轮实现，05–10 在随后的练习闭环中实现）；11–13 未开工、不得擅自扩展 |
 | D-20 | 复杂版面页交给视觉模型，但**只处理质量闸门挡下的风险页**，输出受 JSON Schema 约束 |
 | D-21 | 大模型接入用自研薄客户端，不引入 LangChain / LangGraph；工具注册表**最终保留**，不采纳删除，作为 05–10 按需对话能力的地基 |
 | D-22 | 运行形态为单用户本地/局域网，无登录；多用户属独立一轮工作 |
+| D-23 | 界面设置（主题 system/light/dark、动效 system/reduced）只保存在当前浏览器 `localStorage`，不写入空间数据库；默认跟随系统 |
 
 ### 4.1 决策记录 · D-21 工具注册表（保留）
 
@@ -142,7 +143,7 @@
 1. 一次练习结束在**同一事务**里写 `practice_items` 批改结果 + upsert `error_records` + 重算 `topic_mastery`；任一步失败整笔回滚，不允许出现「有错题、没掌握度」的中间态。
 2. 掌握度按考点累计：`mastery_score = 已判正确条目 ÷ 已判条目 × 100`（取整）。答错的错题被重练答对后 `error_records.status` 转 `resolved`，掌握度随之上升。
 3. 抽背卡自评（记得 / 忘记）只写 `review_cards`，不回写 `topic_mastery`——对应 D-15，是验收断言项。
-4. 新增 5 张表（迁移 `0004_practice_chain`）后业务表从 6 张变 11 张，仍不引入 Alembic（未触发 11.1.2 的「十几张」阈值）。
+4. 迁移 `0001–0004`（4 个版本文件）后业务表共 11 张，仍不引入 Alembic（未触发 11.1.2 的「十几张」阈值）。
 
 ### 6.2 05–13 逐项收口（05–10 已实现，11–13 待开工）
 
@@ -257,10 +258,10 @@
 | 层 | 选择 | 不选的理由 |
 |---|---|---|
 | 前端 | React 19 + TS + Vite + 原生 CSS 令牌 + lucide-react | 不引入 UI 框架，避免体积与主题耦合 |
-| 前端测试 | vitest + jsdom + `@testing-library/react`（组件 31 例）；Playwright（E2E 6 条，`npm run test:e2e`） | 不引入 Jest：Vite 下要多维护一套 transform 配置；E2E 不复用 mock 后端，避免用假数据冒充链路 |
+| 前端测试 | vitest + jsdom + `@testing-library/react`（组件 33 例 / 9 文件）；Playwright（E2E 7 条，`npm run test:e2e`） | 不引入 Jest：Vite 下要多维护一套 transform 配置；E2E 不复用 mock 后端，避免用假数据冒充链路 |
 | 后端 | FastAPI + Pydantic v2 | 类型即契约，可直接导出 OpenAPI |
 | ORM / 库 | SQLAlchemy 2.0 + SQLite（WAL、外键） | 单文件免服务，够用 |
-| 迁移 | 自研 append-only 迁移 | 只有 6 张业务表（另加 1 张 `schema_migrations` 登记表），Alembic 属额外依赖 |
+| 迁移 | 自研 append-only 迁移 | 业务表 11 张（另加 1 张 `schema_migrations` 登记表），Alembic 属额外依赖 |
 | 向量 | Qdrant 本地 + FastEmbed `bge-small-zh-v1.5` | 免部署、512 维、免费；本地模式不支持服务端 payload 索引，当前两个集合的检索都不需要它。**升级触发条件**：出现跨集合联合检索、多机共享同一份向量库，或需要服务端 payload 索引时，才换 pgvector 或远程 Qdrant 服务端，本地模式不再够用 |
 | 解析 | PyMuPDF + 质量闸门 + 视觉模型兜底 | 通用解析器体积大，按需调用更省 |
 | 队列 | 进程内单 Worker + `documents.status` 状态机 | 只有一个异步动作，Celery/Redis 过重 |
@@ -287,7 +288,7 @@
 
 | 手写项 | 现状 | 现在为什么自己写 | 升级触发条件 | 触发后怎么做 |
 |---|---|---|---|---|
-| 迁移 | `app/migrations/runner.py`，append-only + 校验和防回改，3 个版本文件 + 1 张 `schema_migrations` 登记表 | 只有 6 张业务表，执行器不到 100 行；Alembic 要带一套 env 与 autogenerate 约定，收益覆盖不了这些表 | 业务表超过十几张，或多环境并行升级（需要 down 迁移、分支迁移、按环境差异化升级） | 换 Alembic，版本号按现有 `schema_migrations` 对齐导入，不回改已发布迁移 |
+| 迁移 | `app/migrations/runner.py`，append-only + 校验和防回改，4 个版本文件 + 1 张 `schema_migrations` 登记表 | 业务表 11 张，执行器不到 100 行；Alembic 要带一套 env 与 autogenerate 约定，收益覆盖不了这些表 | 业务表超过十几张，或多环境并行升级（需要 down 迁移、分支迁移、按环境差异化升级） | 换 Alembic，版本号按现有 `schema_migrations` 对齐导入，不回改已发布迁移 |
 | 契约类型生成 | `frontend/scripts/generate-contract.mjs`，从 `contracts/openapi.json` 生成 `contract.generated.ts`，`--check` 进质量门 | 快照只来自本项目的 Pydantic 模型，`$ref` / `anyOf` / `enum` / `const` / `array` / `object` 六种形态够用，脚本百来行且可读 | schema 里出现 `oneOf` 或 `nullable`（OpenAPI 3.1 的 `type: [x, "null"]`）这类脚本尚未覆盖的组合 | 换 openapi-typescript，产物仍是 `contract.generated.ts`，前端引用路径不变 |
 | LLM 调用重试 | `llm/client.py` 只有 `timeout_seconds`，无退避重试 | 调用量小、多为本地或局域网直连，失败按「本次请求失败」上报比静默重试更好排查 | LLM 调用需要退避重试（上游限流、偶发 5xx、视觉模型兜底页重试） | 上 tenacity，只在显式标注的重试点加装饰器，不做全局拦截 |
 | 日志 | `logging.basicConfig` + `app` / `app.ingestion` / 错误处理三个 logger，纯文本输出 | 单机单进程，日志直接看终端与容器输出，结构化字段没有消费者 | 需要结构化检索（按空间 / 文档 / 请求 id 过滤、聚合或接日志平台） | 上 structlog，输出 JSON 行，`basicConfig` 的位置换成 structlog 配置 |
@@ -320,12 +321,12 @@
 - 空间画像只接受用户自述，尚未由练习结果自动回填；画像向量库集合仍零写入零检索
 - 05–10 当前均为本地确定性通道：05 未配密钥时退回资料摘录分层整理并明确提示，其大模型讲解分支 `_llm_sections` 尚无测试覆盖；06 是按答案重叠率推进的状态机，不是自由对话模型；07 只验算可解析的数值表达式（方程、证明、复数中间结果明确拒绝）；09 是基于原文挖空的填空题，不是全新题型的自主命题；未配置真实密钥对任何模型通道做实测
 - 工具注册表（`app/llm/tools.py`）按 D-21 保留、不采纳 `b14a355` 的删除：**当前仍只有测试覆盖，无生产调用**，尚未进入任何真实请求链路；真实调用方与端到端验证待按需对话接入时补齐（见 4.1）
-- 本机（Windows 11 + Python 3.12.10 + Node 24.18.1）在 2027-01-01 跑通过质量门（后端 73 项、前端 31 项，E2E 6 条）与完整 01-10 后端链路
+- 本机（Windows 11 + Python 3.12.10 + Node 24.18.1）在 2027-01-01 跑通质量门（后端 74 项、前端 33 项，E2E 7 条）与完整 01-10 后端链路
 - 国内网络两条硬限制：`pip` 直连 PyPI 下 60 MB 级 wheel 会超时，装依赖必须加 `-i https://mirrors.aliyun.com/pypi/simple/`；HuggingFace 直连报 `CERTIFICATE_VERIFY_FAILED`，嵌入模型必须走 `HF_ENDPOINT=https://hf-mirror.com`（`start_preview.py` 已默认设置）
 
 ## 14. 验收标准
 
-1. 空间与 Agent 一对一，改名后 Agent 身份不变
+1. 空间与 Agent 一对一，空间改名后 Agent 身份不变；Agent 展示名默认与空间同名、可单独修改
 2. 删除空间名称不匹配时被拒绝
 3. 两个空间的资料、考点、任务、画像互不可见
 4. 乱码与风险页入库数量为 0（未配置视觉模型时）
