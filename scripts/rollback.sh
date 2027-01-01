@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 一键回滚（单色滚动重启口径）：从 releases.log 取上一版，停当前 → 起上一版 → 健康门 → 切 nginx 上游 → 写记录
 # 每一步都打印耗时，便于事后核对停机窗口。
-# 失败：停上一版 → 把当前版起回来 → nginx 上游保持不动 → 记 failed → 退出 1
+# 失败：停上一版 → 把当前版起回来 → nginx 上游回到当前版（没切过则不动）→ 记 failed → 退出 1
 # 用法：bash scripts/rollback.sh
 set -euo pipefail
 
@@ -13,7 +13,9 @@ TEMPLATE="deploy/nginx.conf"
 ACTIVE_CONF="deploy/active.conf"
 STATE="backend/storage/runtime/releases.log"
 GATEWAY_URL="http://127.0.0.1:8080/api/health"
-HEALTH_TRIES=120
+# 健康门按墙钟限时，不用固定次数：容器崩溃重启时 docker 代理会接受连接却不回包，
+# curl 不设超时就会单次无限挂住，固定次数的循环根本走不完
+HEALTH_TIMEOUT=180
 HEALTH_INTERVAL=1
 
 command -v docker >/dev/null 2>&1 || { echo "缺少 docker，无法回滚" >&2; exit 1; }
@@ -31,11 +33,12 @@ compose_for() { # $1=color，其余参数原样转给 docker compose（少了 "$
   docker compose -f "$COMPOSE_FILE" --profile "$(color_of "$color")" "$@"
 }
 
-health_body() { curl -fsS "http://127.0.0.1:$1/api/health" 2>/dev/null || true; }
+health_body() { curl -fsS --connect-timeout 2 --max-time 5 "http://127.0.0.1:$1/api/health" 2>/dev/null || true; }
 is_ok() { printf '%s' "$1" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'; }
 wait_ok() {
-  local i body
-  for i in $(seq 1 "$HEALTH_TRIES"); do
+  local deadline body
+  deadline=$(( $(date +%s) + HEALTH_TIMEOUT ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
     body="$(health_body "$1")"
     if is_ok "$body"; then printf '%s' "$body"; return 0; fi
     sleep "$HEALTH_INTERVAL"
@@ -84,16 +87,13 @@ if ! docker image inspect "study-buddy:$prev_tag" >/dev/null 2>&1; then
 fi
 step "上一版镜像存在，开始停当前版"
 
-stop_at=$(date +%s)
-step "停当前版 $cur_color（$cur_tag），从这里开始计停机"
-compose_for "$cur_color" stop "$cur_color" >/dev/null 2>&1 || true
+switched=0
 
-step "起上一版 $prev_color（tag $prev_tag）"
-IMAGE_TAG="$prev_tag" compose_for "$prev_color" up -d --no-deps "$prev_color" >/dev/null
-
-step "健康门：轮询 127.0.0.1:$(port_of "$prev_color")/api/health，要求 200 且 status=ok"
-if ! body="$(wait_ok "$(port_of "$prev_color")")"; then
-  step "上一版健康门未通过，停 $prev_color"
+# 失败收口：停上一版 → 起回当前版 → nginx 上游回到当前版（切过流才需要）→ 记 failed → 退出 1
+# 不做这步的话 nginx 指向前一版而记录还停在当前版，下次回滚会被一致性校验挡住，只能人工改文件
+abort_rollback() { # $1=失败原因
+  step "回滚失败：$1"
+  step "停上一版 $prev_color"
   compose_for "$prev_color" stop "$prev_color" >/dev/null 2>&1 || true
   step "把当前版 $cur_color（$cur_tag）起回来"
   IMAGE_TAG="$cur_tag" compose_for "$cur_color" up -d --no-deps "$cur_color" >/dev/null
@@ -102,24 +102,43 @@ if ! body="$(wait_ok "$(port_of "$prev_color")")"; then
   else
     step "当前版恢复后仍不健康，需人工介入"
   fi
-  step "nginx 上游保持 $nginx_color 不动"
+  if [ "$switched" -eq 1 ]; then
+    step "nginx 上游切回 $cur_color 并 reload"
+    render_active "$cur_color"
+    docker compose -f "$COMPOSE_FILE" exec -T gateway nginx -s reload >/dev/null \
+      || step "nginx reload 失败，需人工检查网关"
+  else
+    step "nginx 上游保持 $nginx_color 不动"
+  fi
   printf '%s %s %s failed\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$prev_tag" "$prev_color" >> "$STATE"
   exit 1
+}
+
+stop_at=$(date +%s)
+step "停当前版 $cur_color（$cur_tag），从这里开始计停机"
+compose_for "$cur_color" stop "$cur_color" >/dev/null 2>&1 || true
+
+step "起上一版 $prev_color（tag $prev_tag）"
+IMAGE_TAG="$prev_tag" compose_for "$prev_color" up -d --no-deps "$prev_color" >/dev/null
+
+step "健康门：轮询 127.0.0.1:$(port_of "$prev_color")/api/health，要求 200 且 status=ok"
+if body="$(wait_ok "$(port_of "$prev_color")")"; then
+  step "健康门通过：$body"
+else
+  abort_rollback "上一版健康门未通过（$(port_of "$prev_color") 连续 ${HEALTH_TIMEOUT}s 未返回 status=ok）"
 fi
-step "健康门通过：$body"
 
 step "切 nginx 上游 → $prev_color 并 reload"
 render_active "$prev_color"
+switched=1
 docker compose -f "$COMPOSE_FILE" exec -T gateway nginx -s reload >/dev/null
 upstream_line="$(docker compose -f "$COMPOSE_FILE" exec -T gateway nginx -T 2>/dev/null | grep -m1 'server app-')"
 step "网关当前上游：${upstream_line:-（读取失败）}"
 
-gw_body="$(curl -fsS "$GATEWAY_URL" 2>/dev/null || true)"
+gw_body="$(curl -fsS --connect-timeout 2 --max-time 10 "$GATEWAY_URL" 2>/dev/null || true)"
 downtime=$(( $(date +%s) - stop_at ))
 if ! is_ok "$gw_body"; then
-  step "网关侧健康不是 ok（$gw_body），上游已切到 $prev_color，需人工确认"
-  printf '%s %s %s failed\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$prev_tag" "$prev_color" >> "$STATE"
-  exit 1
+  abort_rollback "切流后网关侧健康不是 ok（$gw_body）"
 fi
 
 printf '%s %s %s rollback downtime=%ss\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$prev_tag" "$prev_color" "$downtime" >> "$STATE"

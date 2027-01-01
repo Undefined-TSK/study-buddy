@@ -229,6 +229,11 @@ unzip -q sample-materials.zip -d pdfs   # 28 份 PDF + 1 个听力 MP3；PDF 合
   by another instance` 退出。发布只能单色滚动：停旧色 → 起新色 → 健康门 → 切 nginx。
 - **健康门要看响应体**：`/api/health` 在向量库没就绪时仍返回 200，但 `status` 是 `degraded`，
   只判 HTTP 200 会把半死实例切上线；脚本用 `status=="ok"` 判据（`release.sh` / `rollback.sh` 同源）。
+- **健康门要按墙钟限时、`curl` 必须带超时**：容器崩溃重启时 docker 代理仍占着发布端口，
+  连接会被接受但不回包，`curl` 不写 `--max-time` 单次就能无限挂住（实测第一版脚本卡在这里，
+  固定次数的循环根本走不完）。现在 `curl --connect-timeout 2 --max-time 5` + `HEALTH_TIMEOUT=180` 秒到点即判失败。
+- **发布失败必须回到发布前的样子**：停新色、按上一条成功记录把旧色起回来；若已经切过 nginx 上游，
+  还要把上游切回旧色并 reload，否则 nginx 指着新色、记录停在旧色，下一次回滚会被一致性校验挡住只能人工改文件。
 - **`deploy/active.conf` 是 bind mount 的单文件，必须原地覆盖**：`sed -i` 会换 inode，
   容器里读到的仍是旧内容（reload 后上游没变）；脚本用 `cat 临时文件 > active.conf` 保 inode。
 - **`bash` 走哪一份要分清**：本机 PATH 上的 `bash` 是 WSL 的（`/mnt/c/...` 路径），

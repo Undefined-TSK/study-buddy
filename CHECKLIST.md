@@ -124,8 +124,8 @@
 - [x] 两套配置：`deploy/compose.yml`（开发默认值：`LOG_LEVEL=DEBUG`、CORS 只放行 5173）、`deploy/compose.staging.yml`（预发覆盖层：`LOG_LEVEL=INFO`、CORS 放行 8081）、`deploy/compose.prod.yml`（`app-blue`/`app-green` 两色定义 + nginx 网关 8080；同一时刻只跑一色）
 - [x] 发布口径定为**单色滚动重启**：停旧色 → 起新色 → 健康门 → 切 nginx 上游；不再追求零停机
 - [x] 蓝绿双色并行**已证伪**（2027-01-01 实测）：两色共用 `prod-data` 卷，green 启动即退出，日志为 `RuntimeError: Storage folder /data/qdrant is already accessed by another instance of Qdrant client`（Qdrant 本地模式 portalocker 单写者）；SQLite 同样是单写者。并行前提是换 Qdrant 服务端模式与多写者库，不在本轮
-- [x] `scripts/release.sh` 单色滚动重启：镜像存在校验 → 停旧色（开始计停机）→ 起新色 → 健康门（HTTP 200 **且响应体 `status=="ok"`**，`degraded` 不放行）→ 切 nginx 上游并 reload → 写 `releases.log`（含 `downtime=Ns`）；失败则停新色、按上一条成功记录的 tag 把旧色起回来、nginx 上游不动、记 `failed` 并退出 1
-- [x] `scripts/rollback.sh`：从 `releases.log` 取最后两条成功记录（当前版 / 上一版），停当前 → 起上一版 → 健康门 → 切 nginx 上游 → 记 `rollback`；每步打印累计耗时，失败则把当前版起回来且 nginx 不动；记录与 nginx 上游不一致时拒绝执行
+- [x] `scripts/release.sh` 单色滚动重启：镜像存在校验 → 停旧色（开始计停机）→ 起新色 → 健康门（HTTP 200 **且响应体 `status=="ok"`**，`degraded` 不放行，墙钟上限 `HEALTH_TIMEOUT=180s`，`curl --connect-timeout 2 --max-time 5`）→ 切 nginx 上游并 reload → 写 `releases.log`（含 `downtime=Ns`）；失败则停新色、按上一条成功记录的 tag 把旧色起回来、nginx 上游切回旧色（未切过则不动）、记 `failed` 并退出 1
+- [x] `scripts/rollback.sh`：从 `releases.log` 取最后两条成功记录（当前版 / 上一版，`failed` 行不参与选版），停当前 → 起上一版 → 健康门 → 切 nginx 上游 → 记 `rollback`；每步打印累计耗时，失败则把当前版起回来并把上游切回当前版；记录与 nginx 上游不一致时拒绝执行
 - [x] 服务器端不直接暴露容器：蓝色/绿色仅绑定 `127.0.0.1:8081|8082` 供健康检查，对外只有网关
 - [x] 反代上游切换改为「模板重生成 + `cat` 原地覆盖」：`deploy/active.conf` 是 bind mount 的单文件，`sed -i` 会换 inode 导致容器里读到的还是旧内容（reload 后上游不生效），脚本已避开
 - [x] CI 模板 `.github/workflows/ci.yml`：调用同一份 `scripts/quality_gate.py`，另有镜像可构建校验
@@ -135,18 +135,24 @@
 - [x] CI 首跑抓到两个只有 3.12 才暴露的缺陷并已修复：类体注解被同名方法遮蔽、依赖未锁导致契约快照漂移
 - [x] 依赖锁到已验证版本后，独立 Python 3.12 虚拟环境重装复跑全过
 - [x] 容器起服务演练（本机 Docker Desktop 29.10.2 + Compose v5.8.1，镜像 `study-buddy:rel-*` 669MB）：`app-blue` 冷启动到 `/api/health` 返回 `status=ok` 约 4 秒
-- [x] 单色滚动重启 + 回滚端到端演练（2027-01-01，Git Bash 执行，同一套 prod compose 与 nginx 网关）：
+- [x] 单色滚动重启 + 回滚端到端演练（2027-01-01 11:10–11:34 复跑，Git Bash + Docker Desktop 29.10.2 / Compose v5.8.1，同一套 prod compose 与 nginx 网关；耗时取自脚本 `[+Ns]` 打印与 `releases.log`）：
 
   | 动作 | 命令 | 结果 | 停机 | 每步耗时（累计） |
   |---|---|---|---|---|
-  | 基线 | — | `app-blue` + `rel-1` 在服务，nginx → `app-blue` | — | — |
-  | 发布 1 | `bash scripts/release.sh rel-2` | `app-green` + `rel-2` 在服务，nginx → `app-green` | 5s | 校验 0s / 网关 1s / 停旧 1s / 起新 2s / 健康门 3→5s / 切流 5s / 完成 6s |
-  | 发布 2 | `bash scripts/release.sh rel-3` | `app-blue` + `rel-3` 在服务，nginx → `app-blue` | 5s | 停旧 1s / 起新 2s / 健康门 2→5s / 切流 5s / 完成 6s |
-  | 回滚 | `bash scripts/rollback.sh` | 回到 `app-green` + `rel-2`，nginx → `app-green` | 5s | 停当前 0s / 起上一版 1s / 健康门 1→4s / 切流 4s / 完成 5s |
-  | 失败保护 | `bash scripts/release.sh no-such-tag` | 镜像不存在，旧色 `app-green` 未动，退出码 1 | 0s | 校验 0s 即退出 |
+  | 基线 | — | `app-green` + `rel-2` 在服务，nginx → `app-green` | — | — |
+  | 发布 1 | `bash scripts/release.sh rel-4` | `app-blue` + `rel-4` 在服务，nginx → `app-blue` | 5s | 校验 0s / 网关 1s / 停旧 2s / 起新 4s / 健康门 4→7s / 切流 7s / 完成 7s |
+  | 发布 2 | `bash scripts/release.sh rel-5` | `app-green` + `rel-5` 在服务，nginx → `app-green` | 5s | 校验 0s / 网关 0s / 停旧 1s / 起新 2s / 健康门 2→5s / 切流 5s / 完成 6s |
+  | 回滚 1 | `bash scripts/rollback.sh` | 回到 `app-blue` + `rel-4`，nginx → `app-blue` | 4s | 一致校验 1s / 停当前 1s / 起上一版 2s / 健康门 2→4s / 切流 4s / 完成 5s |
+  | 失败：健康门超时 | `bash scripts/release.sh broken`（`study-buddy:broken` 启动即 `exit 1`） | 180s 内无 `status=ok` → 停新色 → 起回 `app-blue`+`rel-4`（191s 直连恢复 ok）→ nginx 上游保持 `app-blue` 未动 → 记 `failed` → 退出码 1 | 189s（失败窗口对外 502，属预期） | 停旧 1s / 起新 2s / 健康门 2→184s（到点判失败）/ 停新色 184s / 起回旧色 185→191s |
+  | 发布 3 | `bash scripts/release.sh rel-5`（验证 `failed` 行不污染选版） | `app-green` + `rel-5` 在服务，nginx → `app-green`；回退目标仍是 `rel-4` | 4s | 停旧 1s / 起新 2s / 健康门 2→5s / 切流 5s / 完成 6s |
+  | 回滚 2 | `bash scripts/rollback.sh` | 回到 `app-blue` + `rel-4`，nginx → `app-blue` | 5s | 停当前 0s / 起上一版 2s / 健康门 2→4s / 切流 4s / 完成 5s |
+  | 失败：镜像不存在 | `bash scripts/release.sh no-such-tag` | 校验即退出，旧色 `app-blue` 与 nginx 上游均未动，退出码 1 | 0s | 校验 0s 即退出 |
 
-  三次切换后经网关 `http://127.0.0.1:8080/api/health` 均返回 `{"status":"ok","env":"prod",...}`；
-  `releases.log` 最终三行：`rel-2 app-green released downtime=5s`、`rel-3 app-blue released downtime=5s`、`rel-2 app-green rollback downtime=5s`
+  每次切换后经网关 `http://127.0.0.1:8080/api/health` 均返回 `{"status":"ok","env":"prod","version":"0.6.0",...}`；
+  `releases.log` 演练尾段：`rel-4 app-blue released downtime=5s`、`rel-5 app-green released downtime=5s`、
+  `rel-4 app-blue rollback downtime=4s`、`broken app-green failed`、`rel-5 app-green released downtime=4s`、
+  `rel-4 app-blue rollback downtime=5s`。收尾状态：`app-blue` + `rel-4` 在服务，nginx → `app-blue`，`app-green` 已停。
+  镜像说明：`rel-4` 实际构建 23.7s、`rel-5` 命中构建缓存 0.8s（两次构建内容相同），本轮验的是发布机制与失败保护，不是版本差异
 - [x] 预发默认值按环境区分：compose 无单文件按 `APP_ENV` 分支能力，改用覆盖层 `-f deploy/compose.yml -f deploy/compose.staging.yml`，宿主环境变量仍可覆盖
 - [x] 数据卷改名已在 `README.md`/`AGENTS.md` 说明：合并后为 `study-buddy-dev_app-data`、`study-buddy-staging_app-data`，旧卷 `study-buddy-dev_dev-data`、`study-buddy-staging_staging-data` 未删；旧环境直接 `up` 会起空库，迁移命令见 README
 - [x] 密钥只走 `${VAR:-}` 注入，不落 compose 文件、不进镜像、不进日志
@@ -170,8 +176,9 @@
 - [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，`origin/main` 已同步（当前 HEAD `a874f0f`）；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
 - [x] 后端技术债 6 项（WAL/busy_timeout、500 堆栈日志、`requires-python` 收窄到 3.12、工具空间隔离与真实嵌入接口、删死代码 `create_schema`、`APP_VERSION=0.6.0`）已推送 `7b373d1`；远端 CI run [53124544559](https://github.com/Undefined-TSK/study-buddy/actions/runs/53124544559) 的 `quality-gate` 与 `image` 两个 job 均 success
 - [x] 审查与后端快检遗留 4 项已处理：500 响应 `details` 去掉异常类名（只留通用文案 + 日志）、`tools.py` 缺嵌入/向量库由 500 改 503 `RETRIEVAL_NOT_CONFIGURED`（含错误码表与测试）、`backend/pyproject.toml` 版本 `0.1.0 → 0.6.0`、清理过期预览产物 `backend/storage/runtime/preview.pid` 与 `backend/storage/logs/preview.log`（删除前确认 PID 38492/31724/40228 均已退出、5173/8000/8010 无监听）已推送 `c5e6cf2`；本机质量门七步全绿（后端 62 项、前端 18 项测试通过），远端 CI run [53126837703](https://github.com/Undefined-TSK/study-buddy/actions/runs/53126837703) 的 `quality-gate` 与 `image` 两个 job 均 success
-- [x] 发布口径改为单色滚动重启并实测（2027-01-01）：`scripts/release.sh` 重写为「停旧 → 起新 → 响应体健康门 → 切流 → 记录」，`scripts/rollback.sh` 重写为按发布记录取上一版并逐步记时；`AGENTS.md` / `PRD.md` / `README.md` 同步去掉「蓝绿并行/零停机」，写清 Qdrant 本地模式文件锁与 SQLite 单写者为什么不能并行；本机连做两次发布（各停机 5s）再回滚一次（5s）全部通过
+- [x] 发布口径改为单色滚动重启并实测（2027-01-01）：`scripts/release.sh` 重写为「停旧 → 起新 → 响应体健康门 → 切流 → 记录」，`scripts/rollback.sh` 重写为按发布记录取上一版并逐步记时；`AGENTS.md` / `PRD.md` / `README.md` 同步去掉「蓝绿并行/零停机」，写清 Qdrant 本地模式文件锁与 SQLite 单写者为什么不能并行
 - [x] 本轮实测踩到并修掉两个脚本缺陷：①`compose_for()` 忘了 `"$@"` 转发，停旧色/起新色两条命令被吞掉、静默不执行；②`sed -i` 改 bind mount 的 `deploy/active.conf` 会换 inode，容器里读不到新上游
+- [x] 复跑演练又修掉三个缺陷（2027-01-01，`rel-4`/`rel-5`/`broken` 三次实跑发现）：①健康门 `curl` 没写超时，容器崩溃重启时 docker 代理接受连接却不回包，单次 curl 无限挂住、循环走不完（首跑的失败测试卡了 5 分钟没退出），改为 `--connect-timeout 2 --max-time 5` + 墙钟 `HEALTH_TIMEOUT=180` 秒到点即判失败；②失败收口原先只在直连健康门失败时回补旧色，切流后网关侧不 ok 时把 nginx 留在新色上（对外对不上记录、下次回滚被一致性校验挡住），改为 `abort_release` / `abort_rollback` 统一收口，切过流就切回旧色再 reload；③`deploy/nginx.conf` 注释里也写了 `__UPSTREAM__`，整篇 sed 把注释一起替换掉，生成的 `active.conf` 注释读起来是错的，注释已改写。修完用启动即退出的坏镜像把「健康门超时 → 停新色 → 起回旧色 → nginx 不动 → 记 `failed`」完整走通（数据见第 8 节）
 - [x] 前端遗留 3 项已处理并推送 `b5a89a7`：①Toast 同屏可见由 4 条降到 3 条、多余折叠成「还有 N 条通知」，不再压住右下角「保存画像」按钮（待读队列上限 12，动效仍为 180ms 入场）；②`frontend/package.json` `version` `0.1.0 → 0.6.0` 与后端对齐（依赖未动）；③`frontend/e2e/__manual-smoke.spec.ts` 在本机工作区不存在（`git status` 与全盘搜索均无命中），既未收编也未删除，仓库无悬空文件。本机 `tsc --noEmit` / `npm run build` / `npm test`（前端 20 项）/ `npm run test:e2e`（3 项）四项全绿
 
 ## 10 本机交接（2027-01-01，Windows 11）
@@ -180,6 +187,7 @@
 - [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
 - [x] `python scripts/quality_gate.py` 在本机最近一次复跑（提交 `c5e6cf2`，2027-01-01）七步全绿：后端 62 项、前端 18 项测试通过，安全扫描 71 个文件命中 0 项，契约无漂移
+- [x] `python scripts/quality_gate.py` 在发布链路复跑这一轮（2027-01-01，`1b31bd3` + 本轮脚本收口）七步全绿：`ruff` / `tsc --noEmit` / 后端 62 项 / 前端 20 项（7 个测试文件）/ `vite build`（282.24 kB js，gzip 85.56 kB）/ 安全扫描 72 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约无漂移）
 - [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 61 项通过
 - [x] 交接时未提交的前端重构已收尾：`frontend/src/useAsyncResource.ts` 已纳入 git，`api.ts` 与四个面板改动随前端提交入库，`tsc --noEmit` 0 报错
 - [x] `python scripts/start_preview.py` 起服务，`/api/health` 与 `/` 均返回 200
