@@ -128,8 +128,8 @@
 - [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；本轮复跑 7/7 全绿（退出码 0，契约无漂移）
 - [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 86 个文件 0 命中
 - [x] 前端组件测试 31 例 / 9 文件（`vitest` + jsdom + `@testing-library/react`）：六面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验、待复核页查看器（翻页/键盘/失败重试/空态）、练习闭环（讲透/讲题/验算/错题重练/模拟卷/切换考点收口会话）与抽背卡自评；重复文案用 `within` 按行收窄（2027-01-01 本机 `npm run test` 全绿）
-- [x] Playwright E2E 4 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`；2027-01-01 本轮复跑 4 passed）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
-- [ ] 新增「练习」「抽背卡」两个标签的浏览器/Playwright 实测：**未做**，目前仅组件测试覆盖
+- [x] Playwright E2E 6 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`；2027-01-01 补齐练习/抽背卡后复跑 6 passed）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环、练习面板闭环（讲透/讲题/验算/错题重练/模拟卷）、抽背卡生成/翻面自评/刷新持久化；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
+- [x] 练习与抽背卡面板的 Playwright E2E 已补齐（2027-01-01，`frontend/e2e/practice-panels.spec.ts`）：真实后端建空间/上传/解析/归纳后，从界面走通讲透、1v1 讲题（答对并结束）、高数验算错题进错题本并重练攻克、模拟卷生成作答批改；抽背卡生成、显示答案、记得自评后刷新仍生效；`npm run test:e2e` 6 passed
 
 ## 8 部署
 
@@ -199,14 +199,14 @@
 - [x] 前端遗留 3 项已处理并推送 `b5a89a7`：①Toast 同屏可见由 4 条降到 3 条、多余折叠成「还有 N 条通知」，不再压住右下角「保存画像」按钮（待读队列上限 12，动效仍为 180ms 入场）；②`frontend/package.json` `version` `0.1.0 → 0.6.0` 与后端对齐（依赖未动）；③`frontend/e2e/__manual-smoke.spec.ts` 在本机工作区不存在（`git status` 与全盘搜索均无命中），既未收编也未删除，仓库无悬空文件。本机 `tsc --noEmit` / `npm run build` / `npm test`（前端 20 项）/ `npm run test:e2e`（3 项）四项全绿
 - [x] 05–10 练习闭环落地（2027-01-01）：后端新增迁移 `0004_practice_chain`、6 个服务（practice/explain/tutoring/verify/exam/flashcard）+ `material_context.py`（错题本逻辑在 `practice_service.py`）、`routers/practice.py` 16 条路由与 10 项测试；前端新增 `PracticePanel.tsx` / `FlashcardsPanel.tsx`、2 个标签页与 8 项组件测试；质量门 7/7 全绿（后端 72、前端 28、扫描 85 个文件 0 命中、契约 31 路径 / 60 类型无漂移）；已推送 `origin/main` 提交 `985eb81`，远端 CI run [53136944277](https://github.com/Undefined-TSK/study-buddy/actions/runs/53136944277) 的 `quality-gate` 与 `image` 两个 job 均 success
 - [ ] 11–13（课程报告/PPT、四六级与考证专项、配置打包迁移）：**未开工**，启动前需用户确认范围
-- [ ] 练习/抽背卡的 E2E 与真实浏览器实测：**未做**（组件测试已覆盖），下次起服务时补
+- [x] 练习/抽背卡的 E2E 与真实浏览器实测：已补齐（见第 7 节，`frontend/e2e/practice-panels.spec.ts`，E2E 6 条通过）
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
 - [x] 仓库克隆到 `D:\study-buddy`（`main`，克隆时提交 `79a26f3`；验收修复提交 `73c9118`，本地与 `origin/main` 同步；旧文里记的 `4537d17` 在库中不存在，已纠正）
 - [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
-- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，验收修复后）七步全绿：`ruff` / `tsc --noEmit` / 后端 73 项 / 前端 31 项（9 个测试文件）/ `vite build` / 安全扫描 86 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 31 路径 / 61 类型无漂移）
+- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，补练习/抽背卡 E2E 后）七步全绿：`ruff` / `tsc --noEmit` / 后端 73 项 / 前端 31 项（9 个测试文件）/ `vite build` / 安全扫描 86 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 31 路径 / 61 类型无漂移）
 - [x] 验收修复已提交推送 `73c9118`，Playwright E2E 4 条通过；远端 CI run [53142328290](https://github.com/Undefined-TSK/study-buddy/actions/runs/53142328290) 的 `quality-gate` 与 `image` 均 success
 - [x] `python scripts/quality_gate.py` 在提交 `c5e6cf2` 上七步全绿：后端 62 项、前端 20 项测试通过，安全扫描 72 个文件命中 0 项，契约无漂移
 - [x] `python scripts/quality_gate.py` 在发布链路复跑这一轮（2027-01-01，`1b31bd3` + 本轮脚本收口）七步全绿：`ruff` / `tsc --noEmit` / 后端 62 项 / 前端 20 项（7 个测试文件）/ `vite build`（282.24 kB js，gzip 85.56 kB）/ 安全扫描 72 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约无漂移）

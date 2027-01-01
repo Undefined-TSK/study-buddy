@@ -60,3 +60,11 @@ export const READY_PDF_LINES = [
   "upper and lower sums converge to the same value as the partition gets finer.",
   "This page carries enough native text for the local parser to accept it.",
 ];
+
+// 带编号标题行，让本地考点归纳能稳定识别出一个考点，供练习与抽背卡链路使用。
+export const PRACTICE_PDF_LINES = [
+  "1.1 Definite Integral",
+  "The definite integral of a bounded function on [a, b] is the limit of Riemann sums.",
+  "Its value equals the signed area between the curve and the horizontal axis.",
+  "This page carries enough native text for the local parser to accept it.",
+];

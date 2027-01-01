@@ -61,7 +61,7 @@ python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管
 | 层 | 位置 | 规模 | 覆盖 |
 |---|---|---|---|
 | 组件测试 | `frontend/src/__tests__/` | 9 文件 / 31 用例 | 六个面板的渲染、空态、错误重试；`useAsyncResource` 状态机；新建空间空名称自定义校验；待复核页查看器（翻页/键盘/失败重试/空态）；练习闭环（讲透/讲题/验算/错题重练/模拟卷）与抽背卡自评 |
-| E2E | `frontend/e2e/` | 4 用例 | 建空间 → 上传 PDF → 解析到「已入库」；`?space=<id>` 直达 / 刷新 / 前进后退；坏 id 错误态；画像「基础自评」键盘焦点环 |
+| E2E | `frontend/e2e/` | 6 用例 | 建空间 → 上传 PDF → 解析到「已入库」；`?space=<id>` 直达 / 刷新 / 前进后退；坏 id 错误态；画像「基础自评」键盘焦点环；练习面板（讲透/讲题/验算/错题重练/模拟卷）；抽背卡生成、翻面自评与刷新持久化 |
 
 组件测试已接进 `scripts/quality_gate.py` 第 4 步（`npm run test`），CI 会跑。
 
@@ -70,7 +70,7 @@ E2E 单独跑，不进质量门——它要起真实 uvicorn 并对真 PDF 解�
 ```bash
 cd frontend
 npx playwright install chromium   # 首次：装浏览器（本机已装可跳过）
-npm run test:e2e                  # 先 npm run build 出 dist，再起服务跑四条用例
+npm run test:e2e                  # 先 npm run build 出 dist，再起服务跑六条用例
 ```
 
 E2E 的环境隔离（写在 `frontend/playwright.config.ts`）：每次跑都新建临时 `STORAGE_DIR` + SQLite，
@@ -132,7 +132,8 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 ## 当前状态（截至 2027-01-01）
 
 最新一轮验收修复（2027-01-01，提交 `73c9118`，已推送 `origin/main`）：资料状态统一为「待复核」、新增「待复核页」查看器（按真实风险页翻页、显示页码/状态/隔离原因，支持键盘左右键）、修正 PDF 折角对比度，并清理无意义英文小标、重复信息与装饰，前端文案改用中文标点。
-`python scripts/quality_gate.py` 七步全绿：后端 73 项测试、前端 31 项（9 个文件）、安全扫描 86 个文件 0 命中、契约 31 条路径 / 61 个类型无漂移；Playwright E2E 4 条通过；远端 CI run [53142328290](https://github.com/Undefined-TSK/study-buddy/actions/runs/53142328290) 的 `quality-gate` 与 `image` 均 success。
+同日补齐练习与抽背卡面板的 Playwright E2E（`frontend/e2e/practice-panels.spec.ts`），E2E 共 6 条通过。
+`python scripts/quality_gate.py` 七步全绿：后端 73 项测试、前端 31 项（9 个文件）、安全扫描 86 个文件 0 命中、契约 31 条路径 / 61 个类型无漂移；远端 CI run [53142328290](https://github.com/Undefined-TSK/study-buddy/actions/runs/53142328290) 的 `quality-gate` 与 `image` 均 success（对应验收修复提交 `73c9118`）。
 再前一轮落地 05–10：后端新增迁移 `0004_practice_chain` 与 16 条练习/错题/抽背卡路由，前端新增「练习」「抽背卡」两个标签页，已推送 `origin/main`（提交 `985eb81`），远端 CI run [53136944277](https://github.com/Undefined-TSK/study-buddy/actions/runs/53136944277) 的 `quality-gate` 与 `image` 均 success。
 
 更早一轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
@@ -143,7 +144,7 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
    用查询参数而不用路径，是因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`。
 2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留，后端提交 `e8d0fb4`）：`pytest` 62 项全部通过，
    但**仍无生产调用方**，尚未进入任何真实请求链路。
-3. 前端测试收尾（提交 `0e8ac09` 起）：Playwright E2E 4 条本机全部通过（新增练习/抽背卡面板目前仅组件测试覆盖）；
+3. 前端测试收尾（提交 `0e8ac09` 起）：Playwright E2E 当时 4 条本机全部通过，2027-01-01 补齐练习/抽背卡面板后共 6 条通过；
    `python scripts/quality_gate.py` 七步全绿（7/7，新增第 4 步前端单测）。E2E 实测一份单页 PDF
    从上传到「已入库」约 6 秒，跑在独立临时库上，不碰本地真实数据。
 

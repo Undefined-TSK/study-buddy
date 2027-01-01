@@ -257,7 +257,7 @@
 | 层 | 选择 | 不选的理由 |
 |---|---|---|
 | 前端 | React 19 + TS + Vite + 原生 CSS 令牌 + lucide-react | 不引入 UI 框架，避免体积与主题耦合 |
-| 前端测试 | vitest + jsdom + `@testing-library/react`（组件 20 例）；Playwright（E2E 4 条，`npm run test:e2e`） | 不引入 Jest：Vite 下要多维护一套 transform 配置；E2E 不复用 mock 后端，避免用假数据冒充链路 |
+| 前端测试 | vitest + jsdom + `@testing-library/react`（组件 31 例）；Playwright（E2E 6 条，`npm run test:e2e`） | 不引入 Jest：Vite 下要多维护一套 transform 配置；E2E 不复用 mock 后端，避免用假数据冒充链路 |
 | 后端 | FastAPI + Pydantic v2 | 类型即契约，可直接导出 OpenAPI |
 | ORM / 库 | SQLAlchemy 2.0 + SQLite（WAL、外键） | 单文件免服务，够用 |
 | 迁移 | 自研 append-only 迁移 | 只有 6 张业务表（另加 1 张 `schema_migrations` 登记表），Alembic 属额外依赖 |
@@ -320,7 +320,7 @@
 - 空间画像只接受用户自述，尚未由练习结果自动回填；画像向量库集合仍零写入零检索
 - 05–10 当前均为本地确定性通道：05 未配密钥时退回资料摘录分层整理并明确提示，其大模型讲解分支 `_llm_sections` 尚无测试覆盖；06 是按答案重叠率推进的状态机，不是自由对话模型；07 只验算可解析的数值表达式（方程、证明、复数中间结果明确拒绝）；09 是基于原文挖空的填空题，不是全新题型的自主命题；未配置真实密钥对任何模型通道做实测
 - 工具注册表（`app/llm/tools.py`）按 D-21 保留、不采纳 `b14a355` 的删除：**当前仍只有测试覆盖，无生产调用**，尚未进入任何真实请求链路；真实调用方与端到端验证待按需对话接入时补齐（见 4.1）
-- 本机（Windows 11 + Python 3.12.10 + Node 24.18.1）在 2027-01-01 跑通过质量门（后端 73 项、前端 31 项，E2E 4 条）与完整 01-10 后端链路
+- 本机（Windows 11 + Python 3.12.10 + Node 24.18.1）在 2027-01-01 跑通过质量门（后端 73 项、前端 31 项，E2E 6 条）与完整 01-10 后端链路
 - 国内网络两条硬限制：`pip` 直连 PyPI 下 60 MB 级 wheel 会超时，装依赖必须加 `-i https://mirrors.aliyun.com/pypi/simple/`；HuggingFace 直连报 `CERTIFICATE_VERIFY_FAILED`，嵌入模型必须走 `HF_ENDPOINT=https://hf-mirror.com`（`start_preview.py` 已默认设置）
 
 ## 14. 验收标准

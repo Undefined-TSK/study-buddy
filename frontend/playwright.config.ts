@@ -50,6 +50,8 @@ export default defineConfig({
       HF_ENDPOINT: "https://hf-mirror.com",
       AUTO_INGEST: "true",
       LOG_LEVEL: "WARNING",
+      LLM_BASE_URL: "",
+      LLM_API_KEY: "",
     },
   },
 });
