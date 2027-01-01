@@ -18,6 +18,16 @@ bash scripts/quality-gate.sh      # lint → 类型 → 测试 → 构建 → �
 bash start-preview.sh             # http://127.0.0.1:5173（前端已构建，FastAPI 同源托管）
 ```
 
+测试素材（29 份真实课程 PDF，35.3 MB，不入仓库）：
+
+```bash
+gh release download materials-v1 --pattern sample-materials.zip --dir ./materials
+cd materials && unzip -q sample-materials.zip -d pdfs
+```
+
+素材说明见 [Release materials-v1](https://github.com/Undefined-TSK/study-buddy/releases/tag/materials-v1)：
+329 页中 111 页可直接入库、214 页需视觉模型兜底、4 页需 OCR，这是真实数据分布，不是解析器故障。
+
 容器化：`docker compose -f deploy/compose.dev.yml up -d --build`；
 生产蓝绿发布 `bash scripts/release.sh <tag>`，回滚 `bash scripts/rollback.sh`。
 

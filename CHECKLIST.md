@@ -78,6 +78,7 @@
 - [x] Qdrant 双集合 + FastEmbed 512 维，payload 带 `space_id`/`document_id`/页码/哈希/解析器
 - [ ] 配置真实 `LLM_BASE_URL` / `LLM_API_KEY` 后跑通风险页实测（当前无密钥）
 - [x] 其余 28 份素材批量探针：329 页 → 111 页可直接入库（33.7%）、214 页需高级解析、4 页需 OCR
+- [x] 素材来源固定为 Release `materials-v1`（`sample-materials.zip`，35,305,117 字节，下载实测 200），不入仓库
 - [x] 只有 3 份文件能产出可用文本：《1元四六级资料包》88/97 页、《四级模拟1试题》8/8 页、积分系列零散页；其余 22 份为扫描件或公式字体缺 ToUnicode
 - [x] 风险主因定量：`bad_character_ratio_exceeded`+`private_use_area` 214 页、`unreliable_table_structure` 9 页、`low_visible_text_with_page_image` 4 页（答题卡）
 - [x] 结论：单靠本地解析覆盖不了真实素材，视觉模型通道是必需项；未配密钥前这些页保持隔离，不入检索

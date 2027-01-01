@@ -169,6 +169,13 @@ bash start-preview.sh                                      # http://127.0.0.1:51
 仓库不含 `backend/vendor`、`storage/`、`frontend/dist`，也不含任何样本文档与数据库——
 新环境是空库，`start-preview.sh` 首次启动会自动建表并下载嵌入模型（需网络）。
 
+测试素材走 GitHub Release，不入仓库：
+
+```bash
+gh release download materials-v1 --pattern sample-materials.zip --dir ./materials
+cd materials && unzip -q sample-materials.zip -d pdfs   # 29 份 PDF，共 35.3 MB
+```
+
 ### 12.2 上下文恢复顺序
 
 1. 读本文件 → `PRD.md` 第 5/6 节（课程 → 智能体能力映射，本轮范围 01–04）→ `CHECKLIST.md`（逐条事实）。
@@ -183,7 +190,9 @@ bash start-preview.sh                                      # http://127.0.0.1:51
 已知坑（真实踩过，别重复排查）：
 
 - `frontend/node_modules` 会无故消失，构建报 `Cannot find module 'vite'` 时先 `npm install`。
-- 素材包在 `/workspace/.uploads/*_压缩.zip`（29 份真实 PDF），`/tmp` 会被清空，用完即解压，别写死路径。
+- 测试素材不在仓库里，走 Release：`gh release download materials-v1 --pattern sample-materials.zip`
+  （29 份 PDF / 35.3 MB，下载地址 `https://github.com/Undefined-TSK/study-buddy/releases/download/materials-v1/sample-materials.zip`）。
+  `/tmp` 会被清空，解压后别写死路径；新增素材另起 `materials-v2`，不要覆盖旧 tag。
 - 源码目录里没有 `backend/vendor` 时不需要 `PYTHONPATH=vendor`，用 venv 里的 site-packages 即可；
   `quality-gate.sh` 里那行 `PYTHONPATH=vendor` 在缺目录时会自然回退，不影响结果。
 - 迁移文件只增不改，改历史迁移会启动即报错（校验和不匹配）。
