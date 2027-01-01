@@ -102,12 +102,13 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 
 ## 当前状态（截至 2027-01-01）
 
-本轮（文档版本 0.6）两项改动均已实测，但**尚未提交**：
+本轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
+`origin/main` 已同步（HEAD `5ed8db5`）。
 
-1. 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`）：带参数打开直达工作台、刷新不丢当前空间、
+1. 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`，前端提交 `5ed8db5`）：带参数打开直达工作台、刷新不丢当前空间、
    后退回欢迎页再前进回到原空间、坏 id 显示「找不到这个学习空间」并只能返回列表——四种行为均在浏览器实测通过。
    用查询参数而不用路径，是因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`。
-2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留）：`pytest` 53 项全部通过，
+2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留，后端提交 `e8d0fb4`）：`pytest` 53 项全部通过，
    但**仍无生产调用方**，尚未进入任何真实请求链路。
 
 之前那组前端重构（`useAsyncResource` 抽取）已在前一轮修到 `tsc --noEmit` 与 `vite build` 通过并提交，

@@ -184,7 +184,8 @@ python scripts/start_preview.py                           # http://127.0.0.1:517
 
 > 动代码前先看 `CHECKLIST.md` 第 9、10 节：交接时那组未提交的前端重构已于前一轮收尾（`useAsyncResource` 已入库、
 > 质量门 6/6 全绿）；本轮又新增空间深链接（`useSpaceRoute.ts`）与工具注册表恢复（`app/llm/tools.py`），
-> 这两处改动**尚未提交**，测试 53 项通过，工具注册表仍无生产调用方。
+> 这两处改动已提交推送（后端 `e8d0fb4`、前端 `5ed8db5`，文档 `67c2940`，HEAD `5ed8db5`），
+> 测试 53 项通过，工具注册表仍无生产调用方。
 
 测试素材走 GitHub Release，不入仓库；本机没有 `gh`，用直链下载（Windows 自带 `curl.exe`）：
 
