@@ -133,9 +133,10 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 
 最新一轮落地 05–10：后端新增迁移 `0004_practice_chain` 与 16 条练习/错题/抽背卡路由，前端新增「练习」「抽背卡」两个标签页。
 `python scripts/quality_gate.py` 七步全绿：后端 72 项测试、前端 28 项（9 个文件）、安全扫描 85 个文件 0 命中、契约 31 条路径 / 60 个类型无漂移。
+已推送 `origin/main`（提交 `985eb81`），远端 CI run [53136944277](https://github.com/Undefined-TSK/study-buddy/actions/runs/53136944277) 的 `quality-gate` 与 `image` 均 success。
 
-上一轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
-`origin/main` 已同步（HEAD `79a26f3`）。
+再前一轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
+当时 `origin/main` 同步到 `79a26f3`。
 
 1. 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`，前端提交 `5ed8db5`）：带参数打开直达工作台、刷新不丢当前空间、
    后退回欢迎页再前进回到原空间、坏 id 显示「找不到这个学习空间」并只能返回列表——四种行为均在浏览器实测通过。
