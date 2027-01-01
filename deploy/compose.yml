@@ -1,8 +1,9 @@
-# 开发 / 预发共用一份 compose：同一份 Dockerfile，只靠环境变量切换取值。
+# 开发用基础文件；预发在它之上叠加 deploy/compose.staging.yml，只覆盖日志级别与 CORS 白名单。
 # 开发（默认）：      docker compose -f deploy/compose.yml up -d --build
-# 预发：              APP_ENV=staging LOG_LEVEL=INFO APP_PORT=8081 \
-#                     docker compose -f deploy/compose.yml up -d --build
+# 预发：              APP_ENV=staging APP_PORT=8081 \
+#                     docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build
 # 生产（蓝绿）见 deploy/compose.prod.yml。
+# 项目名带环境（study-buddy-dev / study-buddy-staging），数据卷随项目名走，见 README「数据卷」一节。
 name: study-buddy-${APP_ENV:-dev}
 
 services:

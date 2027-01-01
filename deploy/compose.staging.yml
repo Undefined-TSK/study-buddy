@@ -1,0 +1,10 @@
+# 预发覆盖层：只补与开发不同的取值，其余（端口、卷、重启策略）继承 deploy/compose.yml。
+# compose 不支持在单文件里按 APP_ENV 分支取默认值，所以预发的默认值单独放这里。
+# 用法：APP_ENV=staging APP_PORT=8081 \
+#       docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build
+# 宿主环境变量仍可覆盖：LOG_LEVEL=WARNING / CORS_ORIGINS=https://xxx 都会生效。
+services:
+  app:
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://127.0.0.1:8081}
