@@ -10,7 +10,7 @@ from app.errors import SpaceNameMismatch, SpaceNameTaken, SpaceNotFound
 from app.models import Agent, Space
 from app.repositories.spaces import SpaceRepository
 from app.schemas import Page, PaginationQuery, SpaceResponse
-from app.services.storage import space_dir
+from app.services.storage import parsed_dir, space_dir
 
 
 class SpaceService:
@@ -58,12 +58,19 @@ class SpaceService:
         if confirm_name != space.name:
             raise SpaceNameMismatch()
         directory = space_dir(self.storage_dir, space_id)
+        # 解析产物按 document_id 平铺在 storage/parsed 下，不随空间目录消失，
+        # 提交前先取快照，避免删除后拿不到文档列表而漏清。
+        document_ids = [document.id for document in space.documents]
         self.spaces.delete(space)
         self.session.commit()
         # 记录已提交后再清理外部资源：向量与文件清理失败不影响一致性，可重跑
         self.vector_store.delete_space_points(space_id)
         if directory.exists():
             shutil.rmtree(directory)
+        for document_id in document_ids:
+            shutil.rmtree(
+                parsed_dir(self.storage_dir, document_id), ignore_errors=True
+            )
 
     def _commit_unique(self, name: str) -> None:
         try:

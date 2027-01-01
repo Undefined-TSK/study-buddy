@@ -37,9 +37,10 @@ HEADING_PATTERNS = (
     re.compile(r"^\d+(?:\.\d+){1,3}[\s、.．]+"),
     re.compile(r"^[一二三四五六七八九十]+[、.．]\s*"),
 )
-KEYWORD_LINE = re.compile(
-    r"^(?:考点|重点|难点|定义|定理|性质|推论|公式|结论|例题)\s*[\d一二三四五六七八九十]*[、.：:]?\s*"
-)
+# 教材编号标签行（「性质 1.1 …」「定义 2.3 …」）：标签与编号共同构成考点标识，
+# 整行保留。旧实现按「标签 + 单个数字 + 一个分隔符」剥离，遇到「1.1」只吃掉前一个 1，
+# 标题里会残留「1 定积分的值…」这种残缺编号。
+KEYWORD_LINE = re.compile(r"^(?:考点|重点|难点|定义|定理|性质|推论|公式|结论|例题)")
 MAX_SAMPLE_CHARS = 12000
 MAX_LOCAL_TOPICS = 60
 
@@ -262,8 +263,7 @@ class TopicService:
                 title = pattern.sub("", line).strip(" ：:·-—")
                 return title[:60] or None
         if KEYWORD_LINE.match(line):
-            title = KEYWORD_LINE.sub("", line).strip(" ：:·-—")
-            return title[:60] or None
+            return " ".join(line.split())[:60] or None
         return None
 
     def _upsert(

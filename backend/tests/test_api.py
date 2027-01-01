@@ -197,6 +197,34 @@ def test_correct_delete_cascades_database_files_and_both_vector_collections(
         assert session.scalar(select(func.count()).select_from(Document)) == 0
 
 
+def test_delete_space_leaves_no_parsed_residue(
+    client: TestClient, tmp_path: Path
+):
+    """回归：删空间要连带清掉每个文档的 storage/parsed/<document_id>，不留孤儿目录。"""
+    space = create_space(client)
+    kept_space = create_space(client, "大学物理")
+    removed = upload_pdf(client, space["id"])
+    kept = upload_pdf(client, kept_space["id"], "chapter2.pdf")
+    parsed_root = tmp_path / "storage" / "parsed"
+    for document in (removed, kept):
+        directory = parsed_root / document["id"]
+        (directory / "pages").mkdir(parents=True)
+        (directory / "manifest.json").write_text("{}", encoding="utf-8")
+        (directory / "pages" / "1.png").write_bytes(b"png")
+    assert (parsed_root / removed["id"]).is_dir()
+
+    response = client.request(
+        "DELETE",
+        f"/api/spaces/{space['id']}",
+        json={"confirm_name": space["name"]},
+    )
+    assert response.status_code == 204
+    assert not (parsed_root / removed["id"]).exists()
+    # 未删除空间的解析产物不能被误清
+    assert (parsed_root / kept["id"] / "manifest.json").is_file()
+    assert (parsed_root / kept["id"] / "pages" / "1.png").is_file()
+
+
 @pytest.mark.parametrize(
     ("filename", "mime_type", "content", "code", "status"),
     [

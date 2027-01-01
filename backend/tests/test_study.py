@@ -146,6 +146,34 @@ def test_topic_analysis_extracts_headings_and_is_idempotent(
     assert integral["document_ids"] == ["doc-a"]
 
 
+def test_topic_title_keeps_numbered_label_intact(client: TestClient, tmp_path: Path):
+    """回归：教材编号标签（「性质 1.1」）要连标签一起保留，不能只剩残缺的序号。"""
+    space = create_space(client)
+    write_chunks(
+        tmp_path / "storage",
+        "doc-label",
+        space["id"],
+        [
+            "性质 1.1 定积分的值只与被积函数和积分区间有关。",
+            "定理 2.1 若 f(x) 在 [a, b] 上连续，则变上限积分可导。",
+            "定义 3.1 定积分记作 ∫a^b f(x)dx。",
+            "1.2 定积分的性质",
+        ],
+    )
+
+    client.post(f"/api/spaces/{space['id']}/topics/analyze", json={"max_topics": 10})
+    listed = client.get(f"/api/spaces/{space['id']}/topics").json()
+    titles = [item["title"] for item in listed["items"]]
+
+    assert "性质 1.1 定积分的值只与被积函数和积分区间有关。" in titles
+    assert "定理 2.1 若 f(x) 在 [a, b] 上连续，则变上限积分可导。" in titles
+    assert "定义 3.1 定积分记作 ∫a^b f(x)dx。" in titles
+    # 章节号标题仍按原规则剥离编号，两种标题互不污染
+    assert "定积分的性质" in titles
+    # 任何标题都不允许以残缺序号开头（「1 定积分的值…」这种回归症状）
+    assert all(not title[:1].isdigit() for title in titles)
+
+
 def test_topics_are_isolated_between_spaces(client: TestClient, tmp_path: Path):
     math_space = create_space(client, "数学")
     physics_space = create_space(client, "物理")
