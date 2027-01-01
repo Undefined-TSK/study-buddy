@@ -1,0 +1,77 @@
+﻿import { expect, test } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { READY_PDF_LINES, buildPdf } from "./pdf";
+
+// 三条路径都靠真实后端 + 真实解析跑通，不 mock 接口：建空间到已入库是主路径，
+// 深链接与坏 id 覆盖「URL 是当前空间唯一来源」这一设计。
+
+test("建空间 → 上传 PDF → 解析到已入库", async ({ page }) => {
+  const pdfPath = join(tmpdir(), `e2e-integral-${Date.now()}.pdf`);
+  writeFileSync(pdfPath, buildPdf(READY_PDF_LINES));
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "新建学习空间" }).click();
+  await page.getByLabel("空间名称").fill("E2E 高等数学");
+  await page.getByRole("button", { name: "创建空间" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "E2E 高等数学" })).toBeVisible();
+  await expect(page).toHaveURL(/\?space=[0-9a-f-]+/);
+
+  await page.getByLabel("选择 PDF 文件").setInputFiles(pdfPath);
+
+  // 资料名默认取文件名（去掉扩展名），所以这里按文件名前缀定位这一行。
+  const row = page.locator("li.document-row").filter({ hasText: "e2e-integral-" });
+  await expect(row).toBeVisible();
+  // stored → parsing → ready 由前端轮询推进，这里只看终态。
+  await expect(row.getByText("已入库")).toBeVisible({ timeout: 120_000 });
+  await expect(row.getByText(/^\d+ 页$/)).toBeVisible();
+  await expect(row.getByText(/^\d+ 段$/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: /PDF 资料/ })).toContainText("1");
+});
+
+test("?space=<id> 直达工作台，刷新与前进后退都不丢当前空间", async ({ page, request }) => {
+  const spaces = [];
+  for (const name of ["空间 A", "空间 B"]) {
+    const response = await request.post("/api/spaces", { data: { name } });
+    expect(response.status()).toBe(201);
+    spaces.push(await response.json());
+  }
+  const [spaceA, spaceB] = spaces;
+
+  await page.goto(`/?space=${spaceA.id}`);
+  await expect(page.getByRole("heading", { level: 1, name: "空间 A" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "空间 A" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`space=${spaceA.id}`));
+
+  await page.getByRole("button", { name: /空间 B/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "空间 B" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`space=${spaceB.id}`));
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "空间 A" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`space=${spaceA.id}`));
+
+  await page.goForward();
+  await expect(page.getByRole("heading", { level: 1, name: "空间 B" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`space=${spaceB.id}`));
+});
+
+test("链接里的空间 id 不存在时显示错误态，只能返回空间列表", async ({ page, request }) => {
+  await request.post("/api/spaces", { data: { name: "存在的空间" } });
+
+  await page.goto("/?space=00000000-0000-4000-8000-000000000000");
+
+  await expect(page.getByRole("heading", { name: "找不到这个学习空间" })).toBeVisible();
+  const state = page.locator(".page-state");
+  await expect(state).toContainText("该学习空间不存在或已被删除，请从左侧空间列表重新选择。");
+  // 坏 id 不给「重新加载」：重试同一个 id 只会一直失败。
+  await expect(state.getByRole("button", { name: "重新加载" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "返回空间列表" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "为一门课，留一张安静的书桌。" })).toBeVisible();
+  await expect(page).not.toHaveURL(/space=/);
+});

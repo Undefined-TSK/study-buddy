@@ -19,6 +19,11 @@ backend/storage/
 # 构建产物
 frontend/dist/
 
+# Playwright 产物
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+
 # 发布过程生成的反代配置（由 scripts/release.sh 从 deploy/nginx.conf 生成）
 deploy/active.conf
 

@@ -48,9 +48,35 @@ python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管
 |---|---|
 | 质量门（提交前唯一入口） | `python scripts/quality_gate.py` |
 | 后端测试 | `cd backend && python -m pytest -q` |
+| 前端组件测试（vitest） | `cd frontend && npm run test` |
+| 前端 E2E（Playwright，真实后端 + 真实解析） | `cd frontend && npm run test:e2e` |
 | 前端类型 + 构建 | `cd frontend && npm run build` |
 | 改契约 | `python scripts/export_contract.py` → `npm run contract`（在 `frontend/` 下） |
 | 安全扫描 | `python scripts/security_scan.py` |
+
+## 前端测试
+
+两层，分工明确：组件测试用 mock 接口验证渲染与状态分支，E2E 打真实后端验证主路径能跑通。
+
+| 层 | 位置 | 规模 | 覆盖 |
+|---|---|---|---|
+| 组件测试 | `frontend/src/__tests__/` | 6 文件 / 18 用例 | 四个面板的渲染、空态、错误重试；`useAsyncResource` 状态机；新建空间空名称自定义校验 |
+| E2E | `frontend/e2e/` | 3 用例 | 建空间 → 上传 PDF → 解析到「已入库」；`?space=<id>` 直达 / 刷新 / 前进后退；坏 id 错误态 |
+
+组件测试已接进 `scripts/quality_gate.py` 第 4 步（`npm run test`），CI 会跑。
+
+E2E 单独跑，不进质量门——它要起真实 uvicorn 并对真 PDF 解析一遍，成本与质量门不是一个量级：
+
+```bash
+cd frontend
+npx playwright install chromium   # 首次：装浏览器（本机已装可跳过）
+npm run test:e2e                  # 先 npm run build 出 dist，再起服务跑三条用例
+```
+
+E2E 的环境隔离（写在 `frontend/playwright.config.ts`）：每次跑都新建临时 `STORAGE_DIR` + SQLite，
+复用 `backend/storage/models` 里已缓存的嵌入模型，跑完即弃，不碰 `backend/storage/app.db` 里的真实数据；
+`npm run test:e2e` 起的是前台 uvicorn（127.0.0.1:5199），不用 `start_preview.py`——后者起完子进程就退出，
+Playwright 无法判断服务是否常驻。端口可用 `E2E_PORT` 覆盖。
 
 ## 测试素材
 

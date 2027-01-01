@@ -34,7 +34,7 @@ jobs:
       - name: 安装前端依赖
         run: npm ci --prefix frontend --no-audit --no-fund
 
-      - name: 质量门（lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约）
+      - name: 质量门（lint → 类型 → 后端测试 → 前端单测 → 构建 → 安全扫描 → 产物与契约）
         run: python scripts/quality_gate.py
 
   image:

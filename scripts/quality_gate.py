@@ -1,4 +1,7 @@
-"""质量门：lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约校验。
+"""质量门：lint → 类型 → 后端测试 → 前端单测 → 构建 → 安全扫描 → 产物与契约校验。
+
+Playwright E2E 不进质量门：它要起真实后端并跑真实 PDF 解析，本地用
+`cd frontend && npm run test:e2e` 单独跑（命令见 README）。
 
 跨平台（Windows / Linux 同源），CI 与本地跑的是同一份逻辑，避免两套标准。
 任一步失败立即非 0 退出，阻断提交。
@@ -39,7 +42,7 @@ def step(label: str, args: list[str], cwd: Path) -> None:
 
 
 def check_artifacts_and_contract() -> None:
-    label = "6/6 产物与契约校验"
+    label = "7/7 产物与契约校验"
     print(f"\n▶ {label}", flush=True)
     if not DIST_INDEX.is_file() or DIST_INDEX.stat().st_size == 0:
         raise SystemExit(f"✘ 构建产物缺失：{DIST_INDEX}")
@@ -62,18 +65,19 @@ def check_artifacts_and_contract() -> None:
 
 def main() -> int:
     step(
-        "1/6 lint（ruff，规则基线见 backend/pyproject.toml）",
+        "1/7 lint（ruff，规则基线见 backend/pyproject.toml）",
         [sys.executable, "-m", "ruff", "check", "app", "tests"],
         BACKEND,
     )
     step(
-        "2/6 类型检查（tsc --noEmit，类型只从契约推导）",
+        "2/7 类型检查（tsc --noEmit，类型只从契约推导）",
         [*_node_tool("node"), str(FRONTEND / "node_modules" / "typescript" / "bin" / "tsc"), "--noEmit"],
         FRONTEND,
     )
-    step("3/6 单元与集成测试（含契约漂移、迁移、空间隔离）", [sys.executable, "-m", "pytest", "-q"], BACKEND)
-    step("4/6 构建（vite build，含 tsc 二次校验）", [*_node_tool("npm"), "run", "build"], FRONTEND)
-    step("5/6 安全扫描（硬编码密钥、静默异常、.env 泄漏、镜像体积）", [sys.executable, str(ROOT / "scripts" / "security_scan.py")], ROOT)
+    step("3/7 后端单元与集成测试（含契约漂移、迁移、空间隔离）", [sys.executable, "-m", "pytest", "-q"], BACKEND)
+    step("4/7 前端组件测试（vitest + jsdom）", [*_node_tool("npm"), "run", "test"], FRONTEND)
+    step("5/7 构建（vite build，含 tsc 二次校验）", [*_node_tool("npm"), "run", "build"], FRONTEND)
+    step("6/7 安全扫描（硬编码密钥、静默异常、.env 泄漏、镜像体积）", [sys.executable, str(ROOT / "scripts" / "security_scan.py")], ROOT)
     check_artifacts_and_contract()
     print("\n质量门全部通过")
     return 0
