@@ -2,9 +2,12 @@
 import type {
   AgentResponse,
   DocumentResponse,
+  ErrorRecordResponse,
+  FlashcardResponse,
   SpaceProfileResponse,
   SpaceResponse,
   StudyTaskResponse,
+  TopicMasteryResponse,
   TopicResponse,
 } from "./contract.generated";
 
@@ -19,3 +22,8 @@ export type StudyTask = StudyTaskResponse;
 export type SpaceProfile = SpaceProfileResponse;
 export type SelfLevel = SpaceProfile["self_level"];
 export type TaskStatus = StudyTask["status"];
+export type ErrorRecord = ErrorRecordResponse;
+export type ErrorStatus = ErrorRecord["status"];
+export type ErrorType = ErrorRecord["error_type"];
+export type TopicMastery = TopicMasteryResponse;
+export type Flashcard = FlashcardResponse;

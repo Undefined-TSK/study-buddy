@@ -2114,3 +2114,394 @@ h3 {
     min-width: 40px;
   }
 }
+
+/* ---------- 练习闭环 ---------- */
+.form-field select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  color: var(--navy);
+  background: var(--paper-light);
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  font: inherit;
+  font-size: 15px;
+}
+
+.form-field select:disabled {
+  background: var(--paper);
+}
+
+.form-field select:focus-visible,
+.form-field textarea:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.practice-topic-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-light);
+}
+
+.practice-topic-bar select {
+  width: auto;
+  min-width: 220px;
+  flex: 1 1 220px;
+}
+
+.practice-stack {
+  display: grid;
+  gap: 18px;
+}
+
+.practice-block {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-light);
+}
+
+.practice-block > h3,
+.practice-block__head h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--navy);
+}
+
+.practice-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.practice-block__head .form-field--inline {
+  min-width: 180px;
+}
+
+.practice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.practice-result {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--navy);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.practice-result__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.practice-result__head h4 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.practice-banner {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.practice-banner--ok {
+  color: var(--green);
+  border-color: var(--green);
+  background: var(--accent-soft);
+}
+
+.practice-banner--error {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.explain-section {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.explain-section h4 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--navy);
+}
+
+.explain-section p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.citation-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  border-left: 2px solid var(--accent-strong);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.mastery-list,
+.error-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mastery-row {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.mastery-row__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mastery-score {
+  font-family: var(--serif);
+  font-size: 20px;
+  color: var(--navy);
+}
+
+.tutor-chat {
+  display: grid;
+  gap: 8px;
+}
+
+.tutor-message {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line-soft);
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.tutor-message--coach {
+  background: var(--paper);
+  border-left: 3px solid var(--navy);
+}
+
+.tutor-message--student {
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent-strong);
+}
+
+.tutor-message__role {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.tutor-reply {
+  display: grid;
+  gap: 10px;
+}
+
+.tutor-reply .button {
+  justify-self: flex-start;
+}
+
+.verify-steps {
+  display: grid;
+  gap: 12px;
+}
+
+.verify-step-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.verify-result-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+.verify-result-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 1.6;
+}
+
+.error-row {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.error-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.error-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.error-row__prompt {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.exam-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.exam-toolbar .form-field--inline {
+  max-width: 160px;
+}
+
+.exam-paper {
+  display: grid;
+  gap: 14px;
+}
+
+.exam-questions {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.exam-question {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.exam-question__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.exam-question__prompt {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.exam-question__result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------- 抽背卡 ---------- */
+.flashcard {
+  display: grid;
+  gap: 12px;
+  justify-items: flex-start;
+  padding: 22px 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--line-soft);
+}
+
+.flashcard__front {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.5;
+  color: var(--navy);
+}
+
+.flashcard__back {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.flashcard__back p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.flashcard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 700px) {
+  .verify-step-row {
+    grid-template-columns: 1fr;
+  }
+
+  .practice-block {
+    padding: 16px;
+  }
+}

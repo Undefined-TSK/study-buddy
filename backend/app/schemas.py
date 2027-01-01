@@ -224,3 +224,281 @@ class TopicList(Page[TopicResponse]):
 
 class StudyTaskList(Page[StudyTaskResponse]):
     pass
+
+
+PracticeKind = Literal["explain", "verify", "quiz", "flashcard"]
+PracticeStatus = Literal["active", "finished", "abandoned"]
+GradingMode = Literal["auto", "llm", "self"]
+ErrorType = Literal["concept", "calculation", "reading", "unanswered"]
+ErrorStatus = Literal["open", "resolved"]
+
+
+class PracticeSessionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    space_id: str
+    kind: PracticeKind
+    topic_id: str | None
+    source_task_id: str | None
+    status: PracticeStatus
+    started_at: UtcDatetime
+    finished_at: UtcDatetime | None
+
+
+class PracticeItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    space_id: str
+    session_id: str
+    topic_id: str | None
+    prompt: str
+    expected_answer: str | None
+    user_answer: str | None
+    is_correct: bool | None
+    grading: GradingMode
+    error_type: ErrorType | None
+    verify_payload: dict[str, Any] | None
+    duration_seconds: int | None
+    created_at: UtcDatetime
+
+
+class TopicMasteryResponse(BaseModel):
+    space_id: str
+    topic_id: str
+    topic_title: str
+    mastery_score: int
+    practice_count: int
+    correct_count: int
+    last_practiced_at: UtcDatetime | None
+    updated_at: UtcDatetime
+
+
+class MasteryList(Page[TopicMasteryResponse]):
+    pass
+
+
+class PracticeSessionCreateRequest(BaseModel):
+    kind: PracticeKind
+    topic_id: str | None = None
+    source_task_id: str | None = None
+
+
+class PracticeItemSubmission(BaseModel):
+    prompt: str = Field(min_length=1, max_length=500)
+    expected_answer: str | None = Field(default=None, max_length=500)
+    user_answer: str | None = Field(default=None, max_length=500)
+    is_correct: bool | None = None
+    grading: GradingMode = "self"
+    error_type: ErrorType | None = None
+    topic_id: str | None = None
+    duration_seconds: int | None = Field(default=None, ge=0, le=86400)
+
+
+class PracticeSubmitRequest(BaseModel):
+    items: list[PracticeItemSubmission] = Field(min_length=1, max_length=50)
+    finish: bool = True
+
+
+class PracticeSubmitResponse(BaseModel):
+    session_id: str
+    status: PracticeStatus
+    items: list[PracticeItemResponse]
+    created_errors: int
+    resolved_errors: int
+    mastery: list[TopicMasteryResponse]
+
+
+class ErrorRecordResponse(BaseModel):
+    id: str
+    space_id: str
+    topic_id: str | None
+    topic_title: str | None
+    practice_item_id: str
+    prompt: str | None
+    error_type: ErrorType
+    first_seen_at: UtcDatetime
+    last_seen_at: UtcDatetime
+    occurrence_count: int
+    status: ErrorStatus
+    resolved_at: UtcDatetime | None
+
+
+class ErrorRecordList(Page[ErrorRecordResponse]):
+    pass
+
+
+class ErrorRetryRequest(BaseModel):
+    user_answer: str | None = Field(default=None, max_length=500)
+    is_correct: bool
+    grading: GradingMode = "self"
+
+
+class ErrorRetryResponse(BaseModel):
+    error: ErrorRecordResponse
+    item: PracticeItemResponse
+    mastery: TopicMasteryResponse | None
+
+
+class Citation(BaseModel):
+    document_id: str | None
+    page: int
+    excerpt: str
+
+
+class ExplainSection(BaseModel):
+    heading: str
+    content: str
+    citations: list[Citation]
+
+
+class ExplainRequest(BaseModel):
+    topic_id: str
+    source_task_id: str | None = None
+
+
+class ExplainResponse(BaseModel):
+    session_id: str
+    topic_id: str
+    title: str
+    page_refs: list[int]
+    sections: list[ExplainSection]
+    warnings: list[str]
+
+
+class TutoringSessionCreateRequest(BaseModel):
+    topic_id: str
+    source_task_id: str | None = None
+
+
+class TutoringTurnResponse(BaseModel):
+    session_id: str
+    turn: int
+    message: str
+    solved: bool
+    revealed_answer: bool
+    can_advance: bool
+
+
+class TutoringReplyRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=500)
+
+
+class TutoringFinishResponse(BaseModel):
+    session_id: str
+    status: PracticeStatus
+    finished_at: UtcDatetime
+    finalized_item: PracticeItemResponse | None
+    mastery: TopicMasteryResponse | None
+
+
+class VerifyStep(BaseModel):
+    expression: str = Field(min_length=1, max_length=200)
+    claimed_result: str = Field(min_length=1, max_length=100)
+
+
+class VerifyRequest(BaseModel):
+    steps: list[VerifyStep] = Field(min_length=1, max_length=20)
+    topic_id: str | None = None
+    source_task_id: str | None = None
+
+
+class VerifiedStep(BaseModel):
+    index: int
+    expression: str
+    claimed_result: str
+    computed_result: str
+    is_correct: bool
+
+
+class VerifyResponse(BaseModel):
+    session_id: str
+    is_correct: bool
+    first_error_step: int | None
+    expected_result: str | None
+    steps: list[VerifiedStep]
+    message: str
+
+
+class MockExamGenerateRequest(BaseModel):
+    question_count: int = Field(default=5, ge=1, le=30)
+    source_task_id: str | None = None
+
+
+class MockExamQuestion(BaseModel):
+    item_id: str
+    topic_id: str
+    topic_title: str
+    prompt: str
+    page_refs: list[int]
+    source_excerpt: str
+
+
+class MockExamGenerateResponse(BaseModel):
+    session_id: str | None
+    question_count: int
+    questions: list[MockExamQuestion]
+    warnings: list[str]
+
+
+class MockExamAnswer(BaseModel):
+    item_id: str
+    user_answer: str = Field(default="", max_length=500)
+
+
+class MockExamSubmitRequest(BaseModel):
+    answers: list[MockExamAnswer] = Field(default_factory=list, max_length=50)
+
+
+class MockExamQuestionResult(BaseModel):
+    item_id: str
+    topic_id: str | None
+    topic_title: str | None
+    prompt: str
+    user_answer: str | None
+    expected_answer: str | None
+    is_correct: bool
+
+
+class MockExamSubmitResponse(BaseModel):
+    session_id: str
+    status: PracticeStatus
+    total_count: int
+    correct_count: int
+    total_score: int
+    created_errors: int
+    results: list[MockExamQuestionResult]
+    mastery: list[TopicMasteryResponse]
+
+
+class FlashcardGenerateRequest(BaseModel):
+    topic_ids: list[str] | None = Field(default=None, max_length=60)
+
+
+class FlashcardResponse(BaseModel):
+    id: str
+    space_id: str
+    topic_id: str | None
+    topic_title: str | None
+    front: str
+    back: str
+    due_on: date
+    interval_days: int
+    lapses: int
+    last_reviewed_at: UtcDatetime | None
+    created_at: UtcDatetime
+
+
+class FlashcardGenerateResponse(BaseModel):
+    created: int
+    total: int
+    warnings: list[str]
+
+
+class FlashcardList(Page[FlashcardResponse]):
+    pass
+
+
+class FlashcardReviewRequest(BaseModel):
+    remembered: bool

@@ -60,7 +60,7 @@ python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管
 
 | 层 | 位置 | 规模 | 覆盖 |
 |---|---|---|---|
-| 组件测试 | `frontend/src/__tests__/` | 7 文件 / 20 用例 | 四个面板的渲染、空态、错误重试；`useAsyncResource` 状态机；新建空间空名称自定义校验 |
+| 组件测试 | `frontend/src/__tests__/` | 9 文件 / 28 用例 | 六个面板的渲染、空态、错误重试；`useAsyncResource` 状态机；新建空间空名称自定义校验；练习闭环（讲透/讲题/验算/错题重练/模拟卷）与抽背卡自评 |
 | E2E | `frontend/e2e/` | 4 用例 | 建空间 → 上传 PDF → 解析到「已入库」；`?space=<id>` 直达 / 刷新 / 前进后退；坏 id 错误态；画像「基础自评」键盘焦点环 |
 
 组件测试已接进 `scripts/quality_gate.py` 第 4 步（`npm run test`），CI 会跑。
@@ -126,12 +126,15 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 
 ## 当前边界
 
-实现课程 01–04（资料入库、考点归纳、每日清单、空间画像）；05–13 属下一轮（逐项口径见 `PRD.md` 6.1 / 6.2），14 助教检查是线下服务，不进入本应用。
-视觉模型通道已实现，但未配置 `LLM_BASE_URL`/`LLM_API_KEY`，风险页仍隔离。
+已实现课程 01–10：资料入库、考点归纳、每日清单、空间画像，以及练习 → 错误 → 掌握度闭环上的 05 讲透考点、06 1v1 讲题私教、07 高数验算、08 错题本、09 自制模拟卷、10 互动抽背卡（当前为本地确定性通道，05 可选接大模型）。11–13 属下一轮候选区（口径见 `PRD.md` 6.2），14 助教检查是线下服务，不进入本应用。
+视觉模型通道已实现，但未配置 `LLM_BASE_URL`/`LLM_API_KEY`，风险页仍隔离；05 的模型讲解同样未做真实密钥实测。
 
 ## 当前状态（截至 2027-01-01）
 
-本轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
+最新一轮落地 05–10：后端新增迁移 `0004_practice_chain` 与 16 条练习/错题/抽背卡路由，前端新增「练习」「抽背卡」两个标签页。
+`python scripts/quality_gate.py` 七步全绿：后端 72 项测试、前端 28 项（9 个文件）、安全扫描 85 个文件 0 命中、契约 31 条路径 / 60 个类型无漂移。
+
+上一轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
 `origin/main` 已同步（HEAD `79a26f3`）。
 
 1. 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`，前端提交 `5ed8db5`）：带参数打开直达工作台、刷新不丢当前空间、
@@ -139,7 +142,7 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
    用查询参数而不用路径，是因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`。
 2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留，后端提交 `e8d0fb4`）：`pytest` 62 项全部通过，
    但**仍无生产调用方**，尚未进入任何真实请求链路。
-3. 前端测试收尾（提交 `0e8ac09` 起）：组件测试 7 文件 20 用例、Playwright E2E 4 条，本机全部通过；
+3. 前端测试收尾（提交 `0e8ac09` 起）：Playwright E2E 4 条本机全部通过（新增练习/抽背卡面板目前仅组件测试覆盖）；
    `python scripts/quality_gate.py` 七步全绿（7/7，新增第 4 步前端单测）。E2E 实测一份单页 PDF
    从上传到「已入库」约 6 秒，跑在独立临时库上，不碰本地真实数据。
 

@@ -10,7 +10,6 @@
 # 类体里定义了 list() 方法，会遮蔽内置 list；注解必须延迟求值，否则 Python 3.12 建类即报错
 from __future__ import annotations
 
-import json
 import re
 from collections import defaultdict
 from typing import Any
@@ -30,7 +29,7 @@ from app.schemas import (
     TopicAnalyzeResponse,
     TopicResponse,
 )
-from app.services.storage import parsed_root
+from app.services.material_context import collect_space_chunks
 
 HEADING_PATTERNS = (
     re.compile(r"^第[一二三四五六七八九十百零\d]+[章节讲部分单元]\s*"),
@@ -152,27 +151,7 @@ class TopicService:
         )
 
     def _collect_chunks(self, space_id: str) -> list[dict[str, Any]]:
-        records: list[dict[str, Any]] = []
-        root = parsed_root(self.settings.storage_dir)
-        if not root.is_dir():
-            return records
-        for document_dir in sorted(root.iterdir()):
-            chunks_path = document_dir / "chunks.jsonl"
-            if not chunks_path.is_file():
-                continue
-            with chunks_path.open("r", encoding="utf-8") as source_file:
-                for line in source_file:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        record = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    if record.get("space_id") == space_id:
-                        records.append(record)
-        records.sort(key=lambda item: (str(item.get("document_id")), item.get("page_start", 0)))
-        return records
+        return collect_space_chunks(self.settings.storage_dir, space_id)
 
     def _llm_candidates(
         self, client: LlmClient, chunks: list[dict[str, Any]], max_topics: int

@@ -11,7 +11,7 @@ from app.config import APP_VERSION, Settings
 from app.database import Database
 from app.errors import register_error_handlers
 from app.migrations import apply_migrations, current_version
-from app.routers import documents, spaces, study
+from app.routers import documents, practice, spaces, study
 from app.schemas import ErrorResponse, HealthResponse
 from app.services.ingestion_queue import IngestionQueue
 from app.vector_store import MATERIAL_COLLECTION, SPACE_PROFILE_COLLECTION, VectorStore
@@ -72,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(spaces.router)
     app.include_router(documents.router)
     app.include_router(study.router)
+    app.include_router(practice.router)
 
     @app.get("/api/health", response_model=HealthResponse, tags=["system"])
     def health() -> HealthResponse:

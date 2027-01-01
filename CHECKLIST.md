@@ -28,9 +28,9 @@
 
 ## 2 接口契约
 
-- [x] `backend/app/schemas.py` 为契约唯一来源，共 15 条路径
+- [x] `backend/app/schemas.py` 为契约唯一来源，共 31 条路径（含 05–10 的 mastery / errors / explain / tutoring / verify / mock-exams / flashcards 等 16 条）
 - [x] `scripts/export_contract.py` 导出 `contracts/openapi.json`
-- [x] `frontend/scripts/generate-contract.mjs` 生成 24 个 TS 类型
+- [x] `frontend/scripts/generate-contract.mjs` 生成 60 个 TS 类型
 - [x] `frontend/src/types.ts` 只做再导出，手写接口类型已删净
 - [x] 前端路由用 `buildPath("/api/...")` + `ApiRoute` 字面量约束，幻影接口编译期报错
 - [x] 契约测试：快照一致、路由存在、生成类型不漂移（3 项）
@@ -40,10 +40,10 @@
 - [x] 分层 `routers → services → repositories → models`，无反向依赖
 - [x] 统一错误信封 `{"error":{"code","message","details"}}`，禁裸 `HTTPException`
 - [x] 全局 500 兜底处理器补 `logger.exception`（带 `exc_info`），`tests/test_api.py` 断言 500 响应的同时日志里有堆栈；响应体 `details` 固定 `null`，不回传异常类名（`tests/test_api.py` 同时断言正文里没有异常类名）
-- [x] 错误码共 18 个，全部在 `app/errors.py`（另有 404/兜底分支里生成的 `ROUTE_NOT_FOUND`、`HTTP_<status>`，不是声明式错误码）：`INTERNAL_ERROR`/`VALIDATION_ERROR`/`SPACE_NOT_FOUND`/`SPACE_NAME_TAKEN`/`SPACE_NAME_MISMATCH`/`DOCUMENT_NOT_FOUND`/`DOCUMENT_NAME_TAKEN`/`DOCUMENT_FILE_MISSING`/`UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`INVALID_PDF`/`REVIEW_PAGE_NOT_FOUND`/`STUDY_TASK_NOT_FOUND`/`INGESTION_CONFLICT`/`CROSS_SPACE_ACCESS`/`LLM_NOT_CONFIGURED`/`RETRIEVAL_NOT_CONFIGURED`/`LLM_REQUEST_FAILED`（本轮 grep 复核）
+- [x] 错误码共 23 个，全部在 `app/errors.py`（另有 404/兜底分支里生成的 `ROUTE_NOT_FOUND`、`HTTP_<status>`，不是声明式错误码）：`INTERNAL_ERROR`/`VALIDATION_ERROR`/`SPACE_NOT_FOUND`/`SPACE_NAME_TAKEN`/`SPACE_NAME_MISMATCH`/`DOCUMENT_NOT_FOUND`/`DOCUMENT_NAME_TAKEN`/`DOCUMENT_FILE_MISSING`/`UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`INVALID_PDF`/`REVIEW_PAGE_NOT_FOUND`/`STUDY_TASK_NOT_FOUND`/`INGESTION_CONFLICT`/`CROSS_SPACE_ACCESS`/`LLM_NOT_CONFIGURED`/`RETRIEVAL_NOT_CONFIGURED`/`LLM_REQUEST_FAILED`/`TOPIC_NOT_FOUND`/`PRACTICE_SESSION_NOT_FOUND`/`PRACTICE_SESSION_CLOSED`/`ERROR_RECORD_NOT_FOUND`/`REVIEW_CARD_NOT_FOUND`/`UNSUPPORTED_EXPRESSION`（本轮 grep 复核）
 - [x] 配置集中在 `app/config.py`，`APP_ENV`/`STORAGE_DIR`/`DATABASE_URL`/`VECTOR_DIMENSIONS` 等启动即校验，非法直接失败；`APP_VERSION` 已对齐文档版本 `0.6.0`，`backend/pyproject.toml` 的 `version` 同为 `0.6.0`（`frontend/package.json` 的 `version` 已由 `b5a89a7` 从 `0.1.0` 对齐到 `0.6.0`，依赖未动）
 - [x] SQLite 连接事件逐个连接设 `PRAGMA foreign_keys=ON`、`journal_mode=WAL`、`busy_timeout=5000`；`tests/test_database.py` 断言新连接 `journal_mode == "wal"`、`busy_timeout == 5000`、`foreign_keys == 1`，并断言 `dispose` 后重连仍生效
-- [x] 迁移 append-only：`0001`/`0002`/`0003`，篡改已发布迁移启动即报错，老库可原地升级
+- [x] 迁移 append-only：`0001`/`0002`/`0003`/`0004_practice_chain`（业务表 11 张），篡改已发布迁移启动即报错，老库可原地升级（`test_migrations.py` 断言 `0004` 与 5 张新表）
 - [x] 唯一约束落 DB：`spaces.name`、`documents(space_id,name)`、`topics(space_id,title)`、`study_tasks(space_id,scheduled_on,title)`
 - [x] 上传事务：先落盘再提交，失败回滚并删除残留文件
 - [x] 分页统一 `limit`（默认 20，上限 200）/`offset`
@@ -54,7 +54,9 @@
 
 ## 4 前端
 
-- [x] 四面板：资料 / 考点 / 计划 / 画像，`role="tablist"` + `aria-selected`
+- [x] 六面板：资料 / 考点 / 计划 / 练习 / 抽背卡 / 画像，`role="tablist"` + `aria-selected`
+- [x] 练习面板（`PracticePanel.tsx`）：考点选择、掌握度概览、05 讲透、06 1v1 讲题、07 分步验算、08 错题本（状态筛选 + 重练答对/答错）、09 生成/提交模拟卷
+- [x] 抽背卡面板（`FlashcardsPanel.tsx`）：生成抽背卡、正面/显示答案、记得/忘记自评、待复习与总数统计、空态与错误重试
 - [x] 资料列表显示解析状态徽标、页数、切片段数、待复核页数、失败原因
 - [x] 解析中自动轮询刷新（2.5s），完成后停止
 - [x] 上传、重命名、删除、重解析、查看原文、查看审阅图
@@ -67,7 +69,7 @@
 - [x] 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`）实测四种行为：带参数打开直达工作台、刷新后仍是同一空间不丢状态、后退回欢迎页/前进回工作台、不存在的 id 显示「找不到这个学习空间」且只能返回列表（用 `replaceState` 换掉坏记录，后退不会再打开）；用查询参数而非路径，因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`
 - [x] 色值收敛：`styles.css` 现有 27 个语义令牌（`:root` 27 条含 `--serif` 与两个 `*-rgb` 通道，深色覆盖 26 条），令牌定义行之外无裸十六进制与 `rgba()`（本轮 grep 复核，组件内 0 处；收敛前的「113 个裸十六进制 + 16 处 `rgba()`」为当时统计）
 - [x] 深色模式跟随系统：`@media (prefers-color-scheme: dark)` 只翻转令牌值，`theme-color` 与 `color-scheme` 同步
-- [x] 对比度实测：代码里实际出现的 19 组「文字/底色」令牌组合，浅色与深色两套下全部 ≥ 4.5:1（WCAG AA）
+- [x] 对比度实测：代码里实际出现的 19 组「文字/底色」令牌组合，浅色与深色两套下全部 ≥ 4.5:1（WCAG AA）；本轮新增样式只用语义令牌，无裸色值与 `rgba()`
 - [x] 焦点态保留 `outline: 3px solid` + `offset 3px`，描边色改为令牌，深色下同样可见
 - [x] `prefers-reduced-motion` 关闭动画与过渡；`(pointer: coarse)` 下交互目标抬到 40×40
 - [~] 间距未统一刻度：实际取值 1–50px 手调，未收敛到 4px 体系；改动会牵动全部布局，留给独立设计轮次
@@ -96,9 +98,22 @@
 - [x] 计划幂等：同参数二次生成 `created=0`
 - [x] 跨空间任务访问被 404 `STUDY_TASK_NOT_FOUND` 拦截
 
+### 练习 → 错误 → 掌握度（05–10，2027-01-01 落地）
+
+- [x] 迁移 `0004_practice_chain` 新增 5 张表：`practice_sessions` / `practice_items` / `error_records` / `topic_mastery` / `review_cards`，全部带 `space_id` 外键级联；迁移测试 3 项通过
+- [x] 05 讲透考点（本地摘录式通道）：无出处 / 未配模型时明确 `warnings`，资料不足不编造；`test_explain_citations_hit_pages_and_flag_missing_source` 断言引用页码命中与无出处提示
+- [x] 06 讲题私教：确定性状态机，前两轮不暴露答案（`hide_answer`），连续两次卡住才揭示完整解答并存 `concept` 错题，答对后结束写 `finished` 并重算掌握度；2 项测试覆盖
+- [x] 07 高数验算：安全 AST 数值求值器（四则、`//`、`%`、`^`/`**`、常用函数与 `pi/e`，带范围上限）；固定 10 题样本（5 错算 + 5 正确）定位准确率 **10/10**（一致率 100%）；符号/方程/证明/复数中间结果返回 422 `UNSUPPORTED_EXPRESSION` 且不写错题；结果不符的 200 响应才记 `calculation` 错题
+- [x] 08 错题本：判错自动进 `error_records`，同源同类型合并 `occurrence_count`，重练答对转 `resolved`，失败整笔回滚；`test_error_book_records_merges_resolves_and_rolls_back` 覆盖
+- [x] 09 自制模拟卷：从本空间考点原文挖空出题（题量可配、按考点轮转），提交自动批改给出总分与逐题对错，判错进错题本；`test_mock_exam_generates_from_space_materials_and_grades` 覆盖
+- [x] 10 互动抽背卡：从考点生成正反面卡片，`(space_id, front)` 去重；自评记得/忘记只更新 `due_on`/`interval_days`/`lapses`，`topic_mastery` 不变（D-15 断言通过）；`test_flashcards_schedule_reviews_without_touching_mastery` 覆盖
+- [x] 前端练习/抽背卡面板接线：`api.ts` 新增 14 个方法（练习会话创建/提交两个后端路由保留在契约中，前端未用故不封装）、`types.ts` 增补类型别名，组件测试 `PracticePanel.test.tsx`（6 项）与 `FlashcardsPanel.test.tsx`（2 项）
+- [x] 独立复核修订（2027-01-01）：修掉提交接口 `resolved_errors` 恒为 0、验算复数中间结果 500/误判、空讲题会话结束写 0/0 掌握度、练习提交未限制会话类型、验算写入未包在事务 try 内、显式空 `topic_ids` 误报无考点、抽背卡待复习数最多显示 100、切换考点未结束讲题会话 8 处；前端删除未使用的两个 `api.ts` 方法；补 4 项回归测试（后端 2、前端 1 新增 + 断言加强 1）
+- [ ] 05–10 的模型增强（真实 LLM 讲解、自由对话、工具注册表接入生产请求）与真实密钥实测：**未做**，当前为本地确定性通道；其中 05 的 `_llm_sections` 模型分支尚未有测试覆盖
+
 ## 7 测试
 
-- [x] `pytest` 61 项全部通过（本轮 Windows 11 + Python 3.12 复跑；扩容前的 49/53 项也曾在 3.12 环境跑通）
+- [x] `pytest` 72 项全部通过（2027-01-01 Windows 11 + Python 3.12 复跑；新增 `test_practice.py` 10 项覆盖 05–10、空间隔离与复核回归）
 - [x] 导入健康检查 2 项：模块导入、类体注解不得被同名方法遮蔽（正反向验证，移除修复后能抓到 5 处）
 - [x] 契约测试 3 项（快照、路由、类型漂移）
 - [x] 迁移测试 3 项（顺序幂等、篡改拦截、老库升级）
@@ -110,9 +125,10 @@
 - [x] 视觉解析 7 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错）
 - [x] lint 基线钉在 `backend/pyproject.toml`：`ruff check app tests` 全绿（E/F/I/UP/B/SIM/RUF，豁免 B008 与迁移文件 E501）
 - [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；本轮复跑 7/7 全绿（退出码 0，契约无漂移）
-- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 72 个文件 0 命中
-- [x] 前端组件测试 20 例 / 7 文件（`vitest` + jsdom + `@testing-library/react`）：四面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验；重复文案用 `within` 按行收窄（提交 `0e8ac09`，本机 `npm run test` 全绿）
+- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 85 个文件 0 命中
+- [x] 前端组件测试 28 例 / 9 文件（`vitest` + jsdom + `@testing-library/react`）：六面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验、练习闭环（讲透/讲题/验算/错题重练/模拟卷/切换考点收口会话）与抽背卡自评；重复文案用 `within` 按行收窄（2027-01-01 本机 `npm run test` 全绿）
 - [x] Playwright E2E 4 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
+- [ ] 新增「练习」「抽背卡」两个标签的浏览器/Playwright 实测：**未做**，目前仅组件测试覆盖
 
 ## 8 部署
 
@@ -180,13 +196,17 @@
 - [x] 本轮实测踩到并修掉两个脚本缺陷：①`compose_for()` 忘了 `"$@"` 转发，停旧色/起新色两条命令被吞掉、静默不执行；②`sed -i` 改 bind mount 的 `deploy/active.conf` 会换 inode，容器里读不到新上游
 - [x] 复跑演练又修掉三个缺陷（2027-01-01，`rel-4`/`rel-5`/`broken` 三次实跑发现）：①健康门 `curl` 没写超时，容器崩溃重启时 docker 代理接受连接却不回包，单次 curl 无限挂住、循环走不完（首跑的失败测试卡了 5 分钟没退出），改为 `--connect-timeout 2 --max-time 5` + 墙钟 `HEALTH_TIMEOUT=180` 秒到点即判失败；②失败收口原先只在直连健康门失败时回补旧色，切流后网关侧不 ok 时把 nginx 留在新色上（对外对不上记录、下次回滚被一致性校验挡住），改为 `abort_release` / `abort_rollback` 统一收口，切过流就切回旧色再 reload；③`deploy/nginx.conf` 注释里也写了 `__UPSTREAM__`，整篇 sed 把注释一起替换掉，生成的 `active.conf` 注释读起来是错的，注释已改写。修完用启动即退出的坏镜像把「健康门超时 → 停新色 → 起回旧色 → nginx 不动 → 记 `failed`」完整走通（数据见第 8 节）
 - [x] 前端遗留 3 项已处理并推送 `b5a89a7`：①Toast 同屏可见由 4 条降到 3 条、多余折叠成「还有 N 条通知」，不再压住右下角「保存画像」按钮（待读队列上限 12，动效仍为 180ms 入场）；②`frontend/package.json` `version` `0.1.0 → 0.6.0` 与后端对齐（依赖未动）；③`frontend/e2e/__manual-smoke.spec.ts` 在本机工作区不存在（`git status` 与全盘搜索均无命中），既未收编也未删除，仓库无悬空文件。本机 `tsc --noEmit` / `npm run build` / `npm test`（前端 20 项）/ `npm run test:e2e`（3 项）四项全绿
+- [x] 05–10 练习闭环落地（2027-01-01）：后端新增迁移 `0004_practice_chain`、6 个服务（practice/explain/tutoring/verify/exam/flashcard）+ `material_context.py`（错题本逻辑在 `practice_service.py`）、`routers/practice.py` 16 条路由与 10 项测试；前端新增 `PracticePanel.tsx` / `FlashcardsPanel.tsx`、2 个标签页与 8 项组件测试；质量门 7/7 全绿（后端 72、前端 28、扫描 85 个文件 0 命中、契约 31 路径 / 60 类型无漂移）
+- [ ] 11–13（课程报告/PPT、四六级与考证专项、配置打包迁移）：**未开工**，启动前需用户确认范围
+- [ ] 练习/抽背卡的 E2E 与真实浏览器实测：**未做**（组件测试已覆盖），下次起服务时补
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
 - [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `79a26f3`；旧文里记的 `4537d17` 在库中不存在，已纠正。回填本行提交号的那次提交只改这一行，`git log -1` 看到的是它）
 - [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
-- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（提交 `c5e6cf2`，2027-01-01）七步全绿：后端 62 项、前端 20 项测试通过，安全扫描 72 个文件命中 0 项，契约无漂移
+- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，05–10 落地后）七步全绿：`ruff` / `tsc --noEmit` / 后端 72 项 / 前端 28 项（9 个测试文件）/ `vite build` / 安全扫描 85 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 31 路径 / 60 类型无漂移）
+- [x] `python scripts/quality_gate.py` 在提交 `c5e6cf2` 上七步全绿：后端 62 项、前端 20 项测试通过，安全扫描 72 个文件命中 0 项，契约无漂移
 - [x] `python scripts/quality_gate.py` 在发布链路复跑这一轮（2027-01-01，`1b31bd3` + 本轮脚本收口）七步全绿：`ruff` / `tsc --noEmit` / 后端 62 项 / 前端 20 项（7 个测试文件）/ `vite build`（282.24 kB js，gzip 85.56 kB）/ 安全扫描 72 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约无漂移）
 - [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 62 项通过
 - [x] 交接时未提交的前端重构已收尾：`frontend/src/useAsyncResource.ts` 已纳入 git，`api.ts` 与四个面板改动随前端提交入库，`tsc --noEmit` 0 报错

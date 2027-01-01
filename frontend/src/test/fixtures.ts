@@ -1,5 +1,14 @@
 // 组件测试的固定数据：字段全部对齐 contract.generated.ts，改契约时这里会先报类型错。
-import type { Document, Space, SpaceProfile, StudyTask, Topic } from "../types";
+import type {
+  Document,
+  ErrorRecord,
+  Flashcard,
+  Space,
+  SpaceProfile,
+  StudyTask,
+  Topic,
+  TopicMastery,
+} from "../types";
 
 const TIMESTAMP = "2027-01-01T08:00:00Z";
 
@@ -84,6 +93,55 @@ export function makeProfile(overrides: Partial<SpaceProfile> = {}): SpaceProfile
     weak_topic_ids: ["topic-1"],
     notes: "极限与连续比较薄。",
     updated_at: TIMESTAMP,
+    ...overrides,
+  };
+}
+
+export function makeMastery(overrides: Partial<TopicMastery> = {}): TopicMastery {
+  return {
+    space_id: "space-1",
+    topic_id: "topic-1",
+    topic_title: "定积分的定义",
+    mastery_score: 75,
+    practice_count: 4,
+    correct_count: 3,
+    last_practiced_at: TIMESTAMP,
+    updated_at: TIMESTAMP,
+    ...overrides,
+  };
+}
+
+export function makeErrorRecord(overrides: Partial<ErrorRecord> = {}): ErrorRecord {
+  return {
+    id: "error-1",
+    space_id: "space-1",
+    topic_id: "topic-1",
+    topic_title: "定积分的定义",
+    practice_item_id: "item-1",
+    error_type: "calculation",
+    status: "open",
+    prompt: "计算定积分 ∫₀¹ x² dx",
+    occurrence_count: 2,
+    first_seen_at: TIMESTAMP,
+    last_seen_at: TIMESTAMP,
+    resolved_at: null,
+    ...overrides,
+  };
+}
+
+export function makeFlashcard(overrides: Partial<Flashcard> = {}): Flashcard {
+  return {
+    id: "card-1",
+    space_id: "space-1",
+    topic_id: "topic-1",
+    topic_title: "定积分的定义",
+    front: "定积分的几何意义是什么？",
+    back: "曲边梯形的面积（带符号）。",
+    due_on: "2027-01-01",
+    interval_days: 1,
+    lapses: 0,
+    last_reviewed_at: null,
+    created_at: TIMESTAMP,
     ...overrides,
   };
 }

@@ -148,6 +148,42 @@ class LlmRequestFailed(AppError):
     message = "大模型调用失败，请稍后重试。"
 
 
+class TopicNotFound(AppError):
+    code = "TOPIC_NOT_FOUND"
+    status_code = 404
+    message = "考点不存在或不属于该空间。"
+
+
+class PracticeSessionNotFound(AppError):
+    code = "PRACTICE_SESSION_NOT_FOUND"
+    status_code = 404
+    message = "练习会话不存在或不属于该空间。"
+
+
+class PracticeSessionClosed(AppError):
+    code = "PRACTICE_SESSION_CLOSED"
+    status_code = 409
+    message = "该练习会话已结束，请重新开始。"
+
+
+class ErrorRecordNotFound(AppError):
+    code = "ERROR_RECORD_NOT_FOUND"
+    status_code = 404
+    message = "错题记录不存在或不属于该空间。"
+
+
+class ReviewCardNotFound(AppError):
+    code = "REVIEW_CARD_NOT_FOUND"
+    status_code = 404
+    message = "抽背卡不存在或不属于该空间。"
+
+
+class UnsupportedExpression(AppError):
+    code = "UNSUPPORTED_EXPRESSION"
+    status_code = 422
+    message = "仅支持可解析的数值计算表达式，不支持符号、方程或证明题。"
+
+
 def error_payload(code: str, message: str, details: Any = None) -> dict[str, Any]:
     return {"error": {"code": code, "message": message, "details": details}}
 

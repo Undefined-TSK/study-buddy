@@ -2,7 +2,22 @@ import { apiRoutes } from "./contract.generated";
 import type {
   Document,
   DocumentList,
+  ErrorRecordList,
   ErrorResponse,
+  ErrorRetryRequest,
+  ErrorRetryResponse,
+  ExplainRequest,
+  ExplainResponse,
+  FlashcardGenerateRequest,
+  FlashcardGenerateResponse,
+  FlashcardList,
+  FlashcardResponse,
+  FlashcardReviewRequest,
+  MasteryList,
+  MockExamGenerateRequest,
+  MockExamGenerateResponse,
+  MockExamSubmitRequest,
+  MockExamSubmitResponse,
   PlanGenerateRequest,
   PlanGenerateResponse,
   Space,
@@ -15,6 +30,12 @@ import type {
   TaskStatus,
   TopicAnalyzeResponse,
   TopicList,
+  TutoringFinishResponse,
+  TutoringReplyRequest,
+  TutoringSessionCreateRequest,
+  TutoringTurnResponse,
+  VerifyRequest,
+  VerifyResponse,
 } from "./types";
 
 export type ApiRoute = (typeof apiRoutes)[number];
@@ -202,6 +223,127 @@ export const api = {
         task_id: taskId,
       }),
       { method: "PATCH", body: JSON.stringify({ status } satisfies StudyTaskUpdateRequest) },
+    ),
+
+  getMastery: (spaceId: string, params: { limit?: number; offset?: number } = {}) =>
+    request<MasteryList>(
+      withQuery(buildPath("/api/spaces/{space_id}/mastery", { space_id: spaceId }), {
+        limit: params.limit ?? 60,
+        offset: params.offset ?? 0,
+      }),
+    ),
+
+  getErrors: (
+    spaceId: string,
+    params: {
+      limit?: number;
+      offset?: number;
+      status?: ErrorRecordList["items"][number]["status"];
+      topic_id?: string;
+    } = {},
+  ) =>
+    request<ErrorRecordList>(
+      withQuery(buildPath("/api/spaces/{space_id}/errors", { space_id: spaceId }), {
+        limit: params.limit ?? 100,
+        offset: params.offset ?? 0,
+        status: params.status,
+        topic_id: params.topic_id,
+      }),
+    ),
+
+  retryError: (spaceId: string, errorId: string, payload: ErrorRetryRequest) =>
+    request<ErrorRetryResponse>(
+      buildPath("/api/spaces/{space_id}/errors/{error_id}/retry", {
+        space_id: spaceId,
+        error_id: errorId,
+      }),
+      json(payload),
+    ),
+
+  explainTopic: (spaceId: string, payload: ExplainRequest) =>
+    request<ExplainResponse>(
+      buildPath("/api/spaces/{space_id}/explain", { space_id: spaceId }),
+      json(payload),
+    ),
+
+  startTutoring: (spaceId: string, payload: TutoringSessionCreateRequest) =>
+    request<TutoringTurnResponse>(
+      buildPath("/api/spaces/{space_id}/tutoring/sessions", { space_id: spaceId }),
+      json(payload),
+    ),
+
+  replyTutoring: (spaceId: string, sessionId: string, payload: TutoringReplyRequest) =>
+    request<TutoringTurnResponse>(
+      buildPath("/api/spaces/{space_id}/tutoring/sessions/{session_id}/reply", {
+        space_id: spaceId,
+        session_id: sessionId,
+      }),
+      json(payload),
+    ),
+
+  finishTutoring: (spaceId: string, sessionId: string) =>
+    request<TutoringFinishResponse>(
+      buildPath("/api/spaces/{space_id}/tutoring/sessions/{session_id}/finish", {
+        space_id: spaceId,
+        session_id: sessionId,
+      }),
+      { method: "POST" },
+    ),
+
+  verifySteps: (spaceId: string, payload: VerifyRequest) =>
+    request<VerifyResponse>(
+      buildPath("/api/spaces/{space_id}/verify", { space_id: spaceId }),
+      json(payload),
+    ),
+
+  generateMockExam: (spaceId: string, payload: MockExamGenerateRequest) =>
+    request<MockExamGenerateResponse>(
+      buildPath("/api/spaces/{space_id}/mock-exams/generate", { space_id: spaceId }),
+      json(payload),
+    ),
+
+  submitMockExam: (spaceId: string, sessionId: string, payload: MockExamSubmitRequest) =>
+    request<MockExamSubmitResponse>(
+      buildPath("/api/spaces/{space_id}/mock-exams/{session_id}/submit", {
+        space_id: spaceId,
+        session_id: sessionId,
+      }),
+      json(payload),
+    ),
+
+  generateFlashcards: (spaceId: string, payload: FlashcardGenerateRequest) =>
+    request<FlashcardGenerateResponse>(
+      buildPath("/api/spaces/{space_id}/flashcards/generate", { space_id: spaceId }),
+      json(payload),
+    ),
+
+  getFlashcards: (spaceId: string, params: { limit?: number; offset?: number } = {}) =>
+    request<FlashcardList>(
+      withQuery(buildPath("/api/spaces/{space_id}/flashcards", { space_id: spaceId }), {
+        limit: params.limit ?? 100,
+        offset: params.offset ?? 0,
+      }),
+    ),
+
+  getDueFlashcards: (
+    spaceId: string,
+    params: { limit?: number; offset?: number; on?: string } = {},
+  ) =>
+    request<FlashcardList>(
+      withQuery(buildPath("/api/spaces/{space_id}/flashcards/due", { space_id: spaceId }), {
+        limit: params.limit ?? 100,
+        offset: params.offset ?? 0,
+        on: params.on,
+      }),
+    ),
+
+  reviewFlashcard: (spaceId: string, cardId: string, payload: FlashcardReviewRequest) =>
+    request<FlashcardResponse>(
+      buildPath("/api/spaces/{space_id}/flashcards/{card_id}/review", {
+        space_id: spaceId,
+        card_id: cardId,
+      }),
+      json(payload),
     ),
 };
 

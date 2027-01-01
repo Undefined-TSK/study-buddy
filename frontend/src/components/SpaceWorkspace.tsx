@@ -5,8 +5,10 @@ import {
   ArrowLeft,
   Bot,
   CalendarDays,
+  ClipboardList,
   FileText,
   Fingerprint,
+  Layers,
   LoaderCircle,
   PencilLine,
   RefreshCw,
@@ -19,7 +21,9 @@ import { ApiError, api, getErrorMessage } from "../api";
 import type { Space } from "../types";
 import { Dialog } from "./Dialog";
 import { DocumentsPanel } from "./DocumentsPanel";
+import { FlashcardsPanel } from "./FlashcardsPanel";
 import { PlanPanel } from "./PlanPanel";
+import { PracticePanel } from "./PracticePanel";
 import { ProfilePanel } from "./ProfilePanel";
 import { TopicPanel } from "./TopicPanel";
 import { useToast } from "./Toast";
@@ -31,12 +35,14 @@ interface SpaceWorkspaceProps {
   onBackToSpaces: () => void;
 }
 
-type TabId = "documents" | "topics" | "plan" | "profile";
+type TabId = "documents" | "topics" | "plan" | "practice" | "flashcards" | "profile";
 
 const TABS: { id: TabId; label: string; icon: typeof FileText }[] = [
   { id: "documents", label: "资料", icon: FileText },
   { id: "topics", label: "考点", icon: ScanSearch },
   { id: "plan", label: "计划", icon: CalendarDays },
+  { id: "practice", label: "练习", icon: ClipboardList },
+  { id: "flashcards", label: "抽背卡", icon: Layers },
   { id: "profile", label: "画像", icon: UserRound },
 ];
 
@@ -315,6 +321,8 @@ export function SpaceWorkspace({
           />
         )}
         {tab === "plan" && <PlanPanel spaceId={space.id} topicCount={topicCount} />}
+        {tab === "practice" && <PracticePanel spaceId={space.id} />}
+        {tab === "flashcards" && <FlashcardsPanel spaceId={space.id} />}
         {tab === "profile" && <ProfilePanel spaceId={space.id} />}
       </div>
 

@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     Date,
     DateTime,
     ForeignKey,
@@ -186,3 +187,144 @@ class StudyTask(Base):
     )
 
     space: Mapped[Space] = relationship()
+
+
+class PracticeSession(Base):
+    """一次练习 / 讲题 / 验算 / 模拟卷 / 抽背的会话头。"""
+
+    __tablename__ = "practice_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    space_id: Mapped[str] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    topic_id: Mapped[str | None] = mapped_column(
+        ForeignKey("topics.id", ondelete="SET NULL"), nullable=True
+    )
+    source_task_id: Mapped[str | None] = mapped_column(
+        ForeignKey("study_tasks.id", ondelete="SET NULL"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    state: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class PracticeItem(Base):
+    """会话内的一道题 / 一步作答。"""
+
+    __tablename__ = "practice_items"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    space_id: Mapped[str] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("practice_sessions.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    topic_id: Mapped[str | None] = mapped_column(
+        ForeignKey("topics.id", ondelete="SET NULL"), nullable=True
+    )
+    prompt: Mapped[str] = mapped_column(String, nullable=False)
+    expected_answer: Mapped[str | None] = mapped_column(String, nullable=True)
+    user_answer: Mapped[str | None] = mapped_column(String, nullable=True)
+    is_correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    grading: Mapped[str] = mapped_column(String(16), default="auto", nullable=False)
+    error_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    verify_payload: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+
+class ErrorRecord(Base):
+    """错题本：练习判错的题自动沉淀，重练答对后转 resolved。"""
+
+    __tablename__ = "error_records"
+    __table_args__ = (
+        UniqueConstraint(
+            "space_id", "topic_id", "error_type", name="uq_error_records_source"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    space_id: Mapped[str] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    topic_id: Mapped[str | None] = mapped_column(
+        ForeignKey("topics.id", ondelete="SET NULL"), nullable=True
+    )
+    practice_item_id: Mapped[str] = mapped_column(
+        ForeignKey("practice_items.id", ondelete="CASCADE"), nullable=False
+    )
+    error_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    first_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    occurrence_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="open", nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class TopicMastery(Base):
+    """按考点累计的掌握度，只由已批改的练习条目重算。"""
+
+    __tablename__ = "topic_mastery"
+    __table_args__ = (
+        UniqueConstraint("space_id", "topic_id", name="uq_topic_mastery_topic"),
+    )
+
+    space_id: Mapped[str] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    topic_id: Mapped[str] = mapped_column(
+        ForeignKey("topics.id", ondelete="CASCADE"), primary_key=True
+    )
+    mastery_score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    practice_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    correct_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_practiced_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
+class ReviewCard(Base):
+    """抽背卡与间隔复习；自评只改卡片，不回写掌握度。"""
+
+    __tablename__ = "review_cards"
+    __table_args__ = (
+        UniqueConstraint("space_id", "front", name="uq_review_cards_front"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    space_id: Mapped[str] = mapped_column(
+        ForeignKey("spaces.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    topic_id: Mapped[str | None] = mapped_column(
+        ForeignKey("topics.id", ondelete="SET NULL"), nullable=True
+    )
+    front: Mapped[str] = mapped_column(String, nullable=False)
+    back: Mapped[str] = mapped_column(String, nullable=False)
+    due_on: Mapped[date] = mapped_column(Date, nullable=False)
+    interval_days: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    lapses: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )

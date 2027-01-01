@@ -14,8 +14,8 @@ def make_engine(tmp_path: Path):
 def test_migrations_apply_in_order_and_are_idempotent(tmp_path: Path):
     engine = make_engine(tmp_path)
     applied = apply_migrations(engine)
-    assert applied == ["0001", "0002", "0003"]
-    assert current_version(engine) == "0003"
+    assert applied == ["0001", "0002", "0003", "0004"]
+    assert current_version(engine) == "0004"
     assert apply_migrations(engine) == []
 
     with engine.connect() as connection:
@@ -26,6 +26,13 @@ def test_migrations_apply_in_order_and_are_idempotent(tmp_path: Path):
             )
         }
     assert {"spaces", "agents", "documents", "space_profiles", "topics", "study_tasks"} <= tables
+    assert {
+        "practice_sessions",
+        "practice_items",
+        "error_records",
+        "topic_mastery",
+        "review_cards",
+    } <= tables
 
     with engine.connect() as connection:
         columns = {
@@ -77,7 +84,7 @@ def test_legacy_database_is_adopted_then_upgraded(tmp_path: Path):
         connection.execute(text(insert_space))
 
     applied = apply_migrations(engine)
-    assert "0001" in applied and "0003" in applied
+    assert "0001" in applied and "0004" in applied
     assert Base.metadata is not None
 
     with engine.connect() as connection:
