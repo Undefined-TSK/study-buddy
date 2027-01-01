@@ -7,6 +7,8 @@
 
 | 项 | 值 |
 |---|---|
+| 产品名 | AI 学习空间 |
+| 仓库名 | `study-buddy` |
 | 根目录 | `ai-study-agent/` |
 | 后端 | `backend/`，FastAPI + SQLAlchemy + SQLite |
 | 前端 | `frontend/`，React 19 + TypeScript + Vite，原生 CSS 令牌 |
@@ -130,7 +132,7 @@ CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一�
 3. 本地起服务：`bash start-preview.sh` → http://127.0.0.1:5173（前端已构建，FastAPI 同源托管）。
 4. 仓库：本地已 `git init` 并有首个提交，**远端尚未创建**（平台凭据无建库权限）。
    推送前先在自己的账号建空仓库，然后：
-   `git remote add origin git@github.com:<账号>/ai-study-agent.git && git push -u origin main`
+   `git remote add origin git@github.com:<账号>/study-buddy.git && git push -u origin main`
 
 已知坑（真实踩过，别重复排查）：
 

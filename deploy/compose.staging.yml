@@ -1,12 +1,12 @@
 # 预发环境：与生产同镜像同配置结构，仅端口、日志级别与数据卷不同。
-name: ai-study-staging
+name: study-buddy-staging
 
 services:
   app:
     build:
       context: ..
       dockerfile: Dockerfile
-    image: ai-study-agent:staging
+    image: study-buddy:staging
     environment:
       APP_ENV: staging
       LOG_LEVEL: INFO

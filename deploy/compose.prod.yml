@@ -1,6 +1,6 @@
 # 生产环境：蓝绿两色 + nginx 反代。同一镜像 tag 同时只跑一色，切换由 scripts/release.sh 完成。
 # 密钥只从宿主环境或 .env 注入（${VAR:-} 形式），不写进本文件、不进镜像。
-name: ai-study-prod
+name: study-buddy-prod
 
 x-prod-env: &prod-env
   APP_ENV: prod
@@ -20,7 +20,7 @@ x-prod-env: &prod-env
 
 services:
   app-blue:
-    image: ai-study-agent:${IMAGE_TAG:-prod}
+    image: study-buddy:${IMAGE_TAG:-prod}
     profiles: ["blue"]
     environment: *prod-env
     ports:
@@ -31,7 +31,7 @@ services:
     stop_grace_period: 30s
 
   app-green:
-    image: ai-study-agent:${IMAGE_TAG:-prod}
+    image: study-buddy:${IMAGE_TAG:-prod}
     profiles: ["green"]
     environment: *prod-env
     ports:
