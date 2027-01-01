@@ -203,7 +203,7 @@
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
-- [x] 仓库克隆到 `D:\study-buddy`（`main`，克隆时提交 `79a26f3`，当前 HEAD `73c9118`；旧文里记的 `4537d17` 在库中不存在，已纠正）
+- [x] 仓库克隆到 `D:\study-buddy`（`main`，克隆时提交 `79a26f3`；验收修复提交 `73c9118`，本地与 `origin/main` 同步；旧文里记的 `4537d17` 在库中不存在，已纠正）
 - [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
 - [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，验收修复后）七步全绿：`ruff` / `tsc --noEmit` / 后端 73 项 / 前端 31 项（9 个测试文件）/ `vite build` / 安全扫描 86 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 31 路径 / 61 类型无漂移）
