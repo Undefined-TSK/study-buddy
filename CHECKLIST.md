@@ -41,7 +41,7 @@
 - [x] 统一错误信封 `{"error":{"code","message","details"}}`，禁裸 `HTTPException`
 - [x] 全局 500 兜底处理器补 `logger.exception`（带 `exc_info`），`tests/test_api.py` 断言 500 响应的同时日志里有堆栈；响应体 `details` 固定 `null`，不回传异常类名（`tests/test_api.py` 同时断言正文里没有异常类名）
 - [x] 错误码共 18 个，全部在 `app/errors.py`（另有 404/兜底分支里生成的 `ROUTE_NOT_FOUND`、`HTTP_<status>`，不是声明式错误码）：`INTERNAL_ERROR`/`VALIDATION_ERROR`/`SPACE_NOT_FOUND`/`SPACE_NAME_TAKEN`/`SPACE_NAME_MISMATCH`/`DOCUMENT_NOT_FOUND`/`DOCUMENT_NAME_TAKEN`/`DOCUMENT_FILE_MISSING`/`UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`INVALID_PDF`/`REVIEW_PAGE_NOT_FOUND`/`STUDY_TASK_NOT_FOUND`/`INGESTION_CONFLICT`/`CROSS_SPACE_ACCESS`/`LLM_NOT_CONFIGURED`/`RETRIEVAL_NOT_CONFIGURED`/`LLM_REQUEST_FAILED`（本轮 grep 复核）
-- [x] 配置集中在 `app/config.py`，`APP_ENV`/`STORAGE_DIR`/`DATABASE_URL`/`VECTOR_DIMENSIONS` 等启动即校验，非法直接失败；`APP_VERSION` 已对齐文档版本 `0.6.0`，`backend/pyproject.toml` 的 `version` 同为 `0.6.0`（`frontend/package.json` 的版本号归前端，本轮未动）
+- [x] 配置集中在 `app/config.py`，`APP_ENV`/`STORAGE_DIR`/`DATABASE_URL`/`VECTOR_DIMENSIONS` 等启动即校验，非法直接失败；`APP_VERSION` 已对齐文档版本 `0.6.0`，`backend/pyproject.toml` 的 `version` 同为 `0.6.0`（`frontend/package.json` 的 `version` 已由 `b5a89a7` 从 `0.1.0` 对齐到 `0.6.0`，依赖未动）
 - [x] SQLite 连接事件逐个连接设 `PRAGMA foreign_keys=ON`、`journal_mode=WAL`、`busy_timeout=5000`；`tests/test_database.py` 断言新连接 `journal_mode == "wal"`、`busy_timeout == 5000`、`foreign_keys == 1`，并断言 `dispose` 后重连仍生效
 - [x] 迁移 append-only：`0001`/`0002`/`0003`，篡改已发布迁移启动即报错，老库可原地升级
 - [x] 唯一约束落 DB：`spaces.name`、`documents(space_id,name)`、`topics(space_id,title)`、`study_tasks(space_id,scheduled_on,title)`
@@ -150,6 +150,7 @@
 - [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，`origin/main` 已同步（当前 HEAD `a874f0f`）；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
 - [x] 后端技术债 6 项（WAL/busy_timeout、500 堆栈日志、`requires-python` 收窄到 3.12、工具空间隔离与真实嵌入接口、删死代码 `create_schema`、`APP_VERSION=0.6.0`）已推送 `7b373d1`；远端 CI run [53124544559](https://github.com/Undefined-TSK/study-buddy/actions/runs/53124544559) 的 `quality-gate` 与 `image` 两个 job 均 success
 - [x] 审查与后端快检遗留 4 项已处理：500 响应 `details` 去掉异常类名（只留通用文案 + 日志）、`tools.py` 缺嵌入/向量库由 500 改 503 `RETRIEVAL_NOT_CONFIGURED`（含错误码表与测试）、`backend/pyproject.toml` 版本 `0.1.0 → 0.6.0`、清理过期预览产物 `backend/storage/runtime/preview.pid` 与 `backend/storage/logs/preview.log`（删除前确认 PID 38492/31724/40228 均已退出、5173/8000/8010 无监听）已推送 `c5e6cf2`；本机质量门七步全绿（后端 62 项、前端 18 项测试通过），远端 CI run [53126837703](https://github.com/Undefined-TSK/study-buddy/actions/runs/53126837703) 的 `quality-gate` 与 `image` 两个 job 均 success
+- [x] 前端遗留 3 项已处理并推送 `b5a89a7`：①Toast 同屏可见由 4 条降到 3 条、多余折叠成「还有 N 条通知」，不再压住右下角「保存画像」按钮（待读队列上限 12，动效仍为 180ms 入场）；②`frontend/package.json` `version` `0.1.0 → 0.6.0` 与后端对齐（依赖未动）；③`frontend/e2e/__manual-smoke.spec.ts` 在本机工作区不存在（`git status` 与全盘搜索均无命中），既未收编也未删除，仓库无悬空文件。本机 `tsc --noEmit` / `npm run build` / `npm test`（前端 20 项）/ `npm run test:e2e`（3 项）四项全绿
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
