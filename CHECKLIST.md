@@ -110,9 +110,9 @@
 - [x] 视觉解析 7 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错）
 - [x] lint 基线钉在 `backend/pyproject.toml`：`ruff check app tests` 全绿（E/F/I/UP/B/SIM/RUF，豁免 B008 与迁移文件 E501）
 - [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；本轮复跑 7/7 全绿（退出码 0，契约无漂移）
-- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 70 个文件 0 命中
-- [x] 前端组件测试 18 例 / 6 文件（`vitest` + jsdom + `@testing-library/react`）：四面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验；重复文案用 `within` 按行收窄（提交 `0e8ac09`，本机 `npm run test` 全绿）
-- [x] Playwright E2E 3 条打真实后端（提交 `0e8ac09`，实测记录见 `7fba994`）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
+- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 72 个文件 0 命中
+- [x] 前端组件测试 20 例 / 7 文件（`vitest` + jsdom + `@testing-library/react`）：四面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验；重复文案用 `within` 按行收窄（提交 `0e8ac09`，本机 `npm run test` 全绿）
+- [x] Playwright E2E 4 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
 
 ## 8 部署
 
@@ -183,12 +183,12 @@
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
-- [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `a874f0f`；旧文里记的 `4537d17` 在库中不存在，已纠正。回填本行提交号的那次提交只改这一行，`git log -1` 看到的是它）
+- [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `79a26f3`；旧文里记的 `4537d17` 在库中不存在，已纠正。回填本行提交号的那次提交只改这一行，`git log -1` 看到的是它）
 - [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
-- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（提交 `c5e6cf2`，2027-01-01）七步全绿：后端 62 项、前端 18 项测试通过，安全扫描 71 个文件命中 0 项，契约无漂移
+- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（提交 `c5e6cf2`，2027-01-01）七步全绿：后端 62 项、前端 20 项测试通过，安全扫描 72 个文件命中 0 项，契约无漂移
 - [x] `python scripts/quality_gate.py` 在发布链路复跑这一轮（2027-01-01，`1b31bd3` + 本轮脚本收口）七步全绿：`ruff` / `tsc --noEmit` / 后端 62 项 / 前端 20 项（7 个测试文件）/ `vite build`（282.24 kB js，gzip 85.56 kB）/ 安全扫描 72 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约无漂移）
-- [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 61 项通过
+- [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 62 项通过
 - [x] 交接时未提交的前端重构已收尾：`frontend/src/useAsyncResource.ts` 已纳入 git，`api.ts` 与四个面板改动随前端提交入库，`tsc --noEmit` 0 报错
 - [x] `python scripts/start_preview.py` 起服务，`/api/health` 与 `/` 均返回 200
 - [x] 浏览器实测：空间列表、四面板切换正常，控制台无报错

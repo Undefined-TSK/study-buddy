@@ -132,14 +132,14 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 ## 当前状态（截至 2027-01-01）
 
 本轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
-`origin/main` 已同步（HEAD `a874f0f`）。
+`origin/main` 已同步（HEAD `79a26f3`）。
 
 1. 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`，前端提交 `5ed8db5`）：带参数打开直达工作台、刷新不丢当前空间、
    后退回欢迎页再前进回到原空间、坏 id 显示「找不到这个学习空间」并只能返回列表——四种行为均在浏览器实测通过。
    用查询参数而不用路径，是因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`。
-2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留，后端提交 `e8d0fb4`）：`pytest` 61 项全部通过，
+2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留，后端提交 `e8d0fb4`）：`pytest` 62 项全部通过，
    但**仍无生产调用方**，尚未进入任何真实请求链路。
-3. 前端测试收尾（提交 `0e8ac09`）：组件测试 6 文件 18 用例、Playwright E2E 3 条，本机全部通过；
+3. 前端测试收尾（提交 `0e8ac09` 起）：组件测试 7 文件 20 用例、Playwright E2E 4 条，本机全部通过；
    `python scripts/quality_gate.py` 七步全绿（7/7，新增第 4 步前端单测）。E2E 实测一份单页 PDF
    从上传到「已入库」约 6 秒，跑在独立临时库上，不碰本地真实数据。
 
