@@ -117,8 +117,10 @@
 - [x] 服务器端不直接暴露容器：蓝色/绿色仅绑定 `127.0.0.1:8081|8082` 供健康检查，对外只有网关
 - [x] 反代模板生成与上游切换的 sed 逻辑实测通过（`__UPSTREAM__` → `app-blue` → `app-green`）
 - [x] CI 模板 `.github/workflows/ci.yml`：调用同一份 `quality-gate.sh`，另有镜像可构建校验
+- [x] 本地仓库已初始化并完成首个提交（85 个文件，`storage/ vendor/ node_modules/ dist/ .env` 未入库）
+- [ ] 推送到远端：平台 GitHub 凭据为 App 集成身份，缺建库权限（`createRepository` 403），授权需新会话生效
 - [ ] 镜像实际构建与容器起服务：本机无 docker/podman，**未实测**，不得声称已验证
-- [ ] CI 在远端真实执行：仓库尚未推送，待用户单独指令
+- [ ] CI 在远端真实执行：仓库尚未推送
 - [ ] 蓝绿切换与回滚的端到端演练：需 docker 环境，未执行
 
 ## 9 剩余工作

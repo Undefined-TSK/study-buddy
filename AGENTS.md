@@ -120,3 +120,29 @@ CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一�
 6. 关键产出换隔离上下文复核（子代理或独立测试），不让写它的上下文自我确认。
 7. 文档只留三份：本文件（规则）、`PRD.md`（需求）、`CHECKLIST.md`（事实）。
    被否决或合并的条目直接删除或合并，不保留过期口径。
+
+## 12 交接（新会话从这里接手）
+
+项目已可用，`bash scripts/quality-gate.sh` 全绿即代表地基完好。按下面顺序恢复上下文：
+
+1. 读本文件 → `PRD.md` 第 5/6 节（甲方 14 节课全貌与本轮范围 01–04）→ `CHECKLIST.md`（逐条事实）。
+2. 跑 `bash scripts/quality-gate.sh`，全绿再动代码；红了先修，不写新功能。
+3. 本地起服务：`bash start-preview.sh` → http://127.0.0.1:5173（前端已构建，FastAPI 同源托管）。
+4. 仓库：本地已 `git init` 并有首个提交，**远端尚未创建**（平台凭据无建库权限）。
+   推送前先在自己的账号建空仓库，然后：
+   `git remote add origin git@github.com:<账号>/ai-study-agent.git && git push -u origin main`
+
+已知坑（真实踩过，别重复排查）：
+
+- `frontend/node_modules` 会无故消失，构建报 `Cannot find module 'vite'` 时先 `npm install`。
+- `/tmp` 会被清空；素材包在 `/workspace/.uploads/*_压缩.zip`，需要时重新解压，不要写死路径。
+- 后端依赖在 `backend/vendor`，必须 `PYTHONPATH=vendor`，否则 `import fastapi` 失败。
+- 迁移文件只增不改，改历史迁移会启动即报错（校验和不匹配）。
+- 本机没有 docker，`Dockerfile` 与 `deploy/compose.*.yml` 都**没有实测过**；有 docker 的环境先跑
+  `docker build -t ai-study-agent:dev .` 再谈发布。
+
+下一轮该做什么（按优先级）：
+
+1. 配 `LLM_BASE_URL`/`LLM_API_KEY`，实测 214 页风险页的视觉解析（当前全部隔离，未验证）。
+2. 建远端仓库并在远端跑一次 CI（`.github/workflows/ci.yml` 未在远端执行过）。
+3. 甲方 05–10 需要「练习 → 错误 → 掌握度」闭环，属独立一轮，不要在现有骨架上硬塞。
