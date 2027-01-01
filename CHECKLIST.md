@@ -149,13 +149,14 @@
 - [x] 文档版本统一到 0.6 并补日期（2027-01-01）：`AGENTS.md` / `PRD.md` / `CHECKLIST.md` / `README.md`
 - [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，`origin/main` 已同步（当前 HEAD `a874f0f`）；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
 - [x] 后端技术债 6 项（WAL/busy_timeout、500 堆栈日志、`requires-python` 收窄到 3.12、工具空间隔离与真实嵌入接口、删死代码 `create_schema`、`APP_VERSION=0.6.0`）已推送 `7b373d1`；远端 CI run [53124544559](https://github.com/Undefined-TSK/study-buddy/actions/runs/53124544559) 的 `quality-gate` 与 `image` 两个 job 均 success
-- [x] 审查与后端快检遗留 4 项已处理：500 响应 `details` 去掉异常类名（只留通用文案 + 日志）、`tools.py` 缺嵌入/向量库由 500 改 503 `RETRIEVAL_NOT_CONFIGURED`（含错误码表与测试）、`backend/pyproject.toml` 版本 `0.1.0 → 0.6.0`、清理过期预览产物 `backend/storage/runtime/preview.pid` 与 `backend/storage/logs/preview.log`（删除前确认 PID 38492/31724/40228 均已退出、5173/8000/8010 无监听）；提交号与 CI 见下一条
+- [x] 审查与后端快检遗留 4 项已处理：500 响应 `details` 去掉异常类名（只留通用文案 + 日志）、`tools.py` 缺嵌入/向量库由 500 改 503 `RETRIEVAL_NOT_CONFIGURED`（含错误码表与测试）、`backend/pyproject.toml` 版本 `0.1.0 → 0.6.0`、清理过期预览产物 `backend/storage/runtime/preview.pid` 与 `backend/storage/logs/preview.log`（删除前确认 PID 38492/31724/40228 均已退出、5173/8000/8010 无监听）已推送 `c5e6cf2`；本机质量门七步全绿（后端 62 项、前端 18 项测试通过），远端 CI run [53126837703](https://github.com/Undefined-TSK/study-buddy/actions/runs/53126837703) 的 `quality-gate` 与 `image` 两个 job 均 success
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
 - [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `a874f0f`；旧文里记的 `4537d17` 在库中不存在，已纠正。回填本行提交号的那次提交只改这一行，`git log -1` 看到的是它）
 - [x] 本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
+- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（提交 `c5e6cf2`，2027-01-01）七步全绿：后端 62 项、前端 18 项测试通过，安全扫描 71 个文件命中 0 项，契约无漂移
 - [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 61 项通过
 - [x] 交接时未提交的前端重构已收尾：`frontend/src/useAsyncResource.ts` 已纳入 git，`api.ts` 与四个面板改动随前端提交入库，`tsc --noEmit` 0 报错
 - [x] `python scripts/start_preview.py` 起服务，`/api/health` 与 `/` 均返回 200
