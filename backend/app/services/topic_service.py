@@ -7,6 +7,9 @@
 两条通道都只输出「考点候选」并保留页码出处，不做押题。
 """
 
+# 类体里定义了 list() 方法，会遮蔽内置 list；注解必须延迟求值，否则 Python 3.12 建类即报错
+from __future__ import annotations
+
 import json
 import re
 from collections import defaultdict
