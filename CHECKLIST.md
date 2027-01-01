@@ -1,6 +1,6 @@
 # 工程清单
 
-> 版本 0.5 ｜ 2027-01-01
+> 版本 0.6 ｜ 2027-01-01
 > 只记可验证的事实。`[x]` = 已运行/已实测通过，`[ ]` = 未做，`[~]` = 部分完成。
 > 用于发布记录与交接，不写需求讨论。规则见 `AGENTS.md`，需求见 `PRD.md`。
 
@@ -39,7 +39,7 @@
 
 - [x] 分层 `routers → services → repositories → models`，无反向依赖
 - [x] 统一错误信封 `{"error":{"code","message","details"}}`，禁裸 `HTTPException`
-- [x] 错误码共 17 个，全部在 `app/errors.py`：`INTERNAL_ERROR`/`VALIDATION_ERROR`/`SPACE_NOT_FOUND`/`SPACE_NAME_TAKEN`/`SPACE_NAME_MISMATCH`/`DOCUMENT_NOT_FOUND`/`DOCUMENT_NAME_TAKEN`/`DOCUMENT_FILE_MISSING`/`UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`INVALID_PDF`/`REVIEW_PAGE_NOT_FOUND`/`STUDY_TASK_NOT_FOUND`/`INGESTION_CONFLICT`/`LLM_NOT_CONFIGURED`/`LLM_REQUEST_FAILED`（本轮 grep 复核）
+- [x] 错误码共 16 个，全部在 `app/errors.py`（另有 404/兜底分支里生成的 `ROUTE_NOT_FOUND`、`HTTP_<status>`，不是声明式错误码）：`INTERNAL_ERROR`/`VALIDATION_ERROR`/`SPACE_NOT_FOUND`/`SPACE_NAME_TAKEN`/`SPACE_NAME_MISMATCH`/`DOCUMENT_NOT_FOUND`/`DOCUMENT_NAME_TAKEN`/`DOCUMENT_FILE_MISSING`/`UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`INVALID_PDF`/`REVIEW_PAGE_NOT_FOUND`/`STUDY_TASK_NOT_FOUND`/`INGESTION_CONFLICT`/`LLM_NOT_CONFIGURED`/`LLM_REQUEST_FAILED`（本轮 grep 复核）
 - [x] 配置集中在 `app/config.py`，`APP_ENV`/`STORAGE_DIR`/`DATABASE_URL`/`VECTOR_DIMENSIONS` 等启动即校验，非法直接失败
 - [x] 迁移 append-only：`0001`/`0002`/`0003`，篡改已发布迁移启动即报错，老库可原地升级
 - [x] 唯一约束落 DB：`spaces.name`、`documents(space_id,name)`、`topics(space_id,title)`、`study_tasks(space_id,scheduled_on,title)`
@@ -48,6 +48,7 @@
 - [x] 上传校验：扩展名 + MIME + `%PDF` 头 + 25MB 上限
 - [x] 后台解析队列：进程内单 Worker，状态机 `stored → parsing → ready/partial_ready/needs_review/failed`
 - [x] `POST /api/documents/{id}/reparse` 幂等重解析（`document_id` 为幂等键）
+- [x] 工具注册表已恢复：`backend/app/llm/tools.py` 提供 `ToolSpec`/`ToolRegistry`/`build_space_tools`，只注册空间内只读工具 `search_material`、`list_topics`，每个工具强制带 `space_id`（按 PRD D-21 保留）；**当前仍只有测试覆盖，无生产调用方**，未进入任何真实请求链路
 
 ## 4 前端
 
@@ -61,7 +62,8 @@
 - [x] 统一请求封装 `api.ts`：错误信封解析、网络异常兜底、`limit/offset` 查询
 - [x] `tsc --noEmit` + `vite build` 通过（本机复跑：`useAsyncResource` 重构已入库，类型 0 报错，产物 3 文件）
 - [x] 浏览器实测：四标签切换正常，控制台零报错
-- [x] 色值收敛：`styles.css` 现有 28 个语义令牌（浅/深两套取值），令牌定义行之外无裸十六进制与 `rgba()`（本轮 grep 复核，组件内 0 处；收敛前的「113 个裸十六进制 + 16 处 `rgba()`」为当时统计）
+- [x] 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`）实测四种行为：带参数打开直达工作台、刷新后仍是同一空间不丢状态、后退回欢迎页/前进回工作台、不存在的 id 显示「找不到这个学习空间」且只能返回列表（用 `replaceState` 换掉坏记录，后退不会再打开）；用查询参数而非路径，因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`
+- [x] 色值收敛：`styles.css` 现有 27 个语义令牌（`:root` 27 条含 `--serif` 与两个 `*-rgb` 通道，深色覆盖 26 条），令牌定义行之外无裸十六进制与 `rgba()`（本轮 grep 复核，组件内 0 处；收敛前的「113 个裸十六进制 + 16 处 `rgba()`」为当时统计）
 - [x] 深色模式跟随系统：`@media (prefers-color-scheme: dark)` 只翻转令牌值，`theme-color` 与 `color-scheme` 同步
 - [x] 对比度实测：代码里实际出现的 19 组「文字/底色」令牌组合，浅色与深色两套下全部 ≥ 4.5:1（WCAG AA）
 - [x] 焦点态保留 `outline: 3px solid` + `offset 3px`，描边色改为令牌，深色下同样可见
@@ -94,16 +96,17 @@
 
 ## 7 测试
 
-- [x] `pytest` 49 项全部通过（本地 3.12 Windows 与 3.12 Linux 环境各跑一遍）
+- [x] `pytest` 53 项全部通过（本轮 Windows 11 + Python 3.12 复跑；扩容前的 49 项也曾在 3.12 Linux 环境跑通）
 - [x] 导入健康检查 2 项：模块导入、类体注解不得被同名方法遮蔽（正反向验证，移除修复后能抓到 5 处）
 - [x] 契约测试 3 项（快照、路由、类型漂移）
 - [x] 迁移测试 3 项（顺序幂等、篡改拦截、老库升级）
 - [x] 集成测试：唯一冲突、分页、级联删除、空间隔离、状态流转
-- [x] LLM 客户端 4 项（结构化输出、schema 降级、非法 JSON、未配置）
-- [x] 视觉解析 6 项（风险页解锁、失败隔离、公式块、越界页、未配置）
+- [x] LLM 客户端 5 项（结构化输出、schema 降级、非法 JSON、服务端 5xx、未配置）
+- [x] 工具注册表 2 项（重复注册与未知工具被拒、空间工具集只暴露只读工具）
+- [x] 视觉解析 7 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错）
 - [x] lint 基线钉在 `backend/pyproject.toml`：`ruff check app tests` 全绿（E/F/I/UP/B/SIM/RUF，豁免 B008 与迁移文件 E501）
-- [x] 质量门脚本 `scripts/quality_gate.py` 六步顺序：lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约；本轮复跑 6/6 全绿（退出码 0）
-- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，当时扫描 59 个文件 0 命中
+- [x] 质量门脚本 `scripts/quality_gate.py` 六步顺序：lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约；本轮在当前未提交工作区复跑 6/6 全绿（退出码 0，契约无漂移）
+- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 62 个文件 0 命中
 - [ ] 前端组件测试（当前以浏览器实测替代）
 - [ ] E2E 自动化（当前手工浏览器验证）
 
@@ -138,14 +141,15 @@
 - [x] 推仓库并在远端真跑一次 CI
 - [ ] 步骤 7：视觉模型实测（无端点，标记未验证）、其余 28 份素材批量探针
 - [ ] 步骤 8：深浅色模式、间距刻度统一、动效与无障碍打磨
-- [x] 文档版本统一到 0.5 并补日期（2027-01-01）：`AGENTS.md` / `PRD.md` / `CHECKLIST.md` / `README.md`
+- [x] 文档版本统一到 0.6 并补日期（2027-01-01）：`AGENTS.md` / `PRD.md` / `CHECKLIST.md` / `README.md`
+- [x] 本轮两项改动已完成并实测，但**尚未提交**（工作区 5 个改动文件 + 2 个新增文件）：空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
-- [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `e383b8e`；旧文里记的 `4537d17` 在库中不存在，已纠正）
+- [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `ec17076`；旧文里记的 `4537d17` 在库中不存在，已纠正）
 - [x] 本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
-- [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿，49 项测试通过
+- [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿，当时 49 项测试通过；本轮复跑 `pytest` 为 53 项通过
 - [x] 交接时未提交的前端重构已收尾：`frontend/src/useAsyncResource.ts` 已纳入 git，`api.ts` 与四个面板改动随前端提交入库，`tsc --noEmit` 0 报错
 - [x] `python scripts/start_preview.py` 起服务，`/api/health` 与 `/` 均返回 200
 - [x] 浏览器实测：空间列表、四面板切换正常，控制台无报错

@@ -1,6 +1,6 @@
 # AI 学习空间 · 工程规则（唯一来源）
 
-> 版本 0.5 ｜ 2027-01-01
+> 版本 0.6 ｜ 2027-01-01
 > 任何任务开始前先读本文件。产品范围见 `PRD.md`，验收事实见 `CHECKLIST.md`。
 > `.cursorrules` 是本文件的硬约束摘要，以本文件为准，不要另写一份。
 > 旧云开发机的每轮自动注入钩子 `/workspace/.trae/hooks/inject-rules.sh` 不在仓库内、本机不可复现，
@@ -127,6 +127,8 @@ SQLite 单写者 + 启动即迁移，所以「带结构变更的发布」不许�
 深色模式只改 `@media (prefers-color-scheme: dark)` 里的令牌值，组件内不写条件样式；
 `prefers-reduced-motion` 下关闭非必要动效；`(pointer: coarse)` 下交互目标不小于 40×40；
 交互元素必须有可见焦点态；状态区分客户端态与服务端态，服务端态走 `api.ts`。
+当前空间以 URL 查询参数 `?space=<id>` 为唯一来源（`useSpaceRoute.ts`，组件不直接碰 `history`）；
+用查询参数是因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`，不要改成路径路由。
 
 ## 9 质量门（提交前必须全绿）
 
@@ -176,12 +178,13 @@ python scripts/start_preview.py                           # http://127.0.0.1:517
   （`start_preview.py` 已默认设置；手动起 uvicorn 要自己设）。
 
 已实测两次：Python 3.12 干净克隆下质量门全绿；Windows 11 本机
-跑通「解析 3 页 → 3 条向量 → 9 条考点 → 21 条任务」，测试 49 项通过。
+跑通「解析 3 页 → 3 条向量 → 9 条考点 → 21 条任务」，当前测试 53 项通过。
 仓库不含 `.venv`、`storage/`、`frontend/dist`，也不含任何样本文档与数据库——
 新环境是空库，首次启动自动建表；首次上传 PDF 才会下载嵌入模型（走 `HF_ENDPOINT` 镜像）。
 
-> 动代码前先看 `CHECKLIST.md` 第 10 节：交接时那组未提交的前端重构已于本轮收尾（`useAsyncResource` 已入库、
-> 质量门 6/6 全绿），现在从干净工作区起步。
+> 动代码前先看 `CHECKLIST.md` 第 9、10 节：交接时那组未提交的前端重构已于前一轮收尾（`useAsyncResource` 已入库、
+> 质量门 6/6 全绿）；本轮又新增空间深链接（`useSpaceRoute.ts`）与工具注册表恢复（`app/llm/tools.py`），
+> 这两处改动**尚未提交**，测试 53 项通过，工具注册表仍无生产调用方。
 
 测试素材走 GitHub Release，不入仓库；本机没有 `gh`，用直链下载（Windows 自带 `curl.exe`）：
 

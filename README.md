@@ -1,6 +1,6 @@
 # study-buddy · AI 学习空间
 
-> 版本 0.5 ｜ 2027-01-01
+> 版本 0.6 ｜ 2027-01-01
 
 以「空间」为数据边界的本地 AI 学习助理：资料 → 考点 → 每日清单 → 空间画像，形成闭环。
 后端 FastAPI + SQLAlchemy + SQLite，前端 React 19 + TS + Vite，单用户本地/局域网运行，无登录。
@@ -102,7 +102,15 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 
 ## 当前状态（截至 2027-01-01）
 
-工作区已清空：之前那组未提交的前端重构（`useAsyncResource` 抽取）已修到 `tsc --noEmit` 与 `vite build`
-通过并提交，`python scripts/quality_gate.py` 六步全绿（6/6）。本轮同时收口了代码审查复核的 5 条：
-预发默认值按环境区分、数据卷改名说明、CI 补 compose 配置校验、`app/llm/__init__.py` docstring 纠正、
-`start_preview.py` 默认监听收窄到 `127.0.0.1`。下一步按 `CHECKLIST.md` 第 9 节继续。
+本轮（文档版本 0.6）两项改动均已实测，但**尚未提交**：
+
+1. 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`）：带参数打开直达工作台、刷新不丢当前空间、
+   后退回欢迎页再前进回到原空间、坏 id 显示「找不到这个学习空间」并只能返回列表——四种行为均在浏览器实测通过。
+   用查询参数而不用路径，是因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`。
+2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留）：`pytest` 53 项全部通过，
+   但**仍无生产调用方**，尚未进入任何真实请求链路。
+
+之前那组前端重构（`useAsyncResource` 抽取）已在前一轮修到 `tsc --noEmit` 与 `vite build` 通过并提交，
+`python scripts/quality_gate.py` 六步全绿（6/6）；上一轮代码审查的 5 条（预发默认值按环境区分、
+数据卷改名说明、CI 补 compose 配置校验、`app/llm/__init__.py` docstring、`start_preview.py` 监听收窄）
+也已收口。下一步按 `CHECKLIST.md` 第 9 节继续。
