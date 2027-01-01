@@ -1,6 +1,6 @@
 # PRD · AI 学习空间
 
-> 版本 0.4 ｜ 2027-01-01
+> 版本 0.5 ｜ 2027-01-01
 > 只写已确认需求。未确认的一律列入「不实现」，不进入开发。
 > 工程规则见 `AGENTS.md`，验收事实见 `CHECKLIST.md`，三者不混写。
 
@@ -146,7 +146,7 @@
 | 前端 | React 19 + TS + Vite + 原生 CSS 令牌 + lucide-react | 不引入 UI 框架，避免体积与主题耦合 |
 | 后端 | FastAPI + Pydantic v2 | 类型即契约，可直接导出 OpenAPI |
 | ORM / 库 | SQLAlchemy 2.0 + SQLite（WAL、外键） | 单文件免服务，够用 |
-| 迁移 | 自研 append-only 迁移 | 只有 9 张表，Alembic 属额外依赖 |
+| 迁移 | 自研 append-only 迁移 | 只有 6 张业务表（另加 1 张 `schema_migrations` 登记表），Alembic 属额外依赖 |
 | 向量 | Qdrant 本地 + FastEmbed `bge-small-zh-v1.5` | 免部署、512 维、免费 |
 | 解析 | PyMuPDF + 质量闸门 + 视觉模型兜底 | 通用解析器体积大，按需调用更省 |
 | 队列 | 进程内单 Worker + `documents.status` 状态机 | 只有一个异步动作，Celery/Redis 过重 |
@@ -168,11 +168,12 @@
 
 - 真实课件中公式页占比高：《5.1 定积分的概念》20 页里 17 页判为风险页，本地解析只产出 3 段文本
 - 视觉模型通道已实现但未配置密钥，风险页目前仍停留在隔离状态
-- 静态发布只有界面，API 需要本地 Python 后端
-- 容器化与 CI 配置已就位，但本机无 docker，镜像构建与蓝绿切换尚未实测
+- 静态发布只有界面，API 需要本地 Python 后端；云开发机时代发过的静态站随环境下线，**本机不可复现**（见 `CHECKLIST.md` 第 8 节）
+- 容器化与 CI 配置已就位，但本机无 docker：镜像构建、容器起服务、蓝绿切换与回滚**均未实测**（CI 只验证镜像能构建与 compose 能解析）
 - 空间画像只接受用户自述，尚未由练习结果自动回填
 - 工具注册表（`app/llm/tools.py`）在交接精简时删除：当时没有任何生产调用方，等 05「按需对话」真正落地时再按契约重建
-- 本机（Windows 11）已跑通质量门与完整 01–04 链路；嵌入模型需经 `HF_ENDPOINT` 镜像下载
+- 本机（Windows 11 + Python 3.12.10 + Node 24.18.1）在提交 `e383b8e` 上跑通过质量门与完整 01-04 链路
+- 国内网络两条硬限制：`pip` 直连 PyPI 下 60 MB 级 wheel 会超时，装依赖必须加 `-i https://mirrors.aliyun.com/pypi/simple/`；HuggingFace 直连报 `CERTIFICATE_VERIFY_FAILED`，嵌入模型必须走 `HF_ENDPOINT=https://hf-mirror.com`（`start_preview.py` 已默认设置）
 
 ## 14. 验收标准
 

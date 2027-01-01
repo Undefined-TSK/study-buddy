@@ -1,7 +1,10 @@
 # AI 学习空间 · 工程规则（唯一来源）
 
+> 版本 0.5 ｜ 2027-01-01
 > 任何任务开始前先读本文件。产品范围见 `PRD.md`，验收事实见 `CHECKLIST.md`。
-> `.cursorrules` 与 `/workspace/.trae/hooks/inject-rules.sh`（TRAE 每轮注入）都以本文件为准，不要另写一份。
+> `.cursorrules` 是本文件的硬约束摘要，以本文件为准，不要另写一份。
+> 旧云开发机的每轮自动注入钩子 `/workspace/.trae/hooks/inject-rules.sh` 不在仓库内、本机不可复现，
+> 需要时按第 0 节人工对齐。
 
 ## 0 与用户协作的规则（最高优先级，先读这段）
 
@@ -48,7 +51,7 @@
 | 构建 | `cd frontend && npm run build` |
 | 契约同步 | `python scripts/export_contract.py` → `npm run contract`（在 `frontend/` 下） |
 | 质量门（提交前唯一入口） | `python scripts/quality_gate.py`（lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约） |
-| 容器化 | `docker compose -f deploy/compose.yml`（开发/预发，靠 `APP_ENV` 切换）；生产蓝绿见 `deploy/compose.prod.yml` |
+| 容器化 | `docker compose -f deploy/compose.yml`（开发）；预发叠加 `-f deploy/compose.staging.yml`（`APP_ENV=staging APP_PORT=8081`）；生产蓝绿见 `deploy/compose.prod.yml` |
 | 发布 / 回滚 | `bash scripts/release.sh <tag>` / `bash scripts/rollback.sh`（仅 Linux 服务器） |
 
 ## 1 技术栈（已定稿，不得擅自替换）
@@ -159,41 +162,50 @@ CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一�
 ```bash
 git clone https://github.com/Undefined-TSK/study-buddy.git && cd study-buddy
 python -m venv .venv && .venv\Scripts\activate            # Windows；macOS/Linux 用 source .venv/bin/activate
-pip install -e "backend[dev]"                             # 依赖已锁 ==，dev 含 pytest/httpx/ruff
+pip install -e "backend[dev]" -i https://mirrors.aliyun.com/pypi/simple/   # 依赖已锁 ==，dev 含 pytest/httpx/ruff
 npm ci --prefix frontend
 python scripts/quality_gate.py                            # 六步全绿即地基完好
 python scripts/start_preview.py                           # http://127.0.0.1:5173
 ```
 
 脚本一律是 Python，Windows 与 Linux 同源，不依赖 bash（`release.sh`/`rollback.sh` 除外，那两个只在服务器跑）。
+本机（Windows 11 + Python 3.12.10 + Node 24.18.1）就是按上面五条跑的，两条网络限制必须照做：
 
-已实测两次：Python 3.12 干净克隆下质量门全绿；Windows 11 + Python 3.12.10 + Node 24 本机
+- **PyPI**：直连 PyPI 下 60 MB 级 wheel 会超时，装依赖统一加 `-i https://mirrors.aliyun.com/pypi/simple/`。
+- **HuggingFace**：直连报 `CERTIFICATE_VERIFY_FAILED`，嵌入模型必须走 `HF_ENDPOINT=https://hf-mirror.com`
+  （`start_preview.py` 已默认设置；手动起 uvicorn 要自己设）。
+
+已实测两次：Python 3.12 干净克隆下质量门全绿；Windows 11 本机
 跑通「解析 3 页 → 3 条向量 → 9 条考点 → 21 条任务」，测试 49 项通过。
 仓库不含 `.venv`、`storage/`、`frontend/dist`，也不含任何样本文档与数据库——
 新环境是空库，首次启动自动建表；首次上传 PDF 才会下载嵌入模型（走 `HF_ENDPOINT` 镜像）。
 
-测试素材走 GitHub Release，不入仓库：
+> 动代码前先看 `CHECKLIST.md` 第 10 节：交接时那组未提交的前端重构已于本轮收尾（`useAsyncResource` 已入库、
+> 质量门 6/6 全绿），现在从干净工作区起步。
+
+测试素材走 GitHub Release，不入仓库；本机没有 `gh`，用直链下载（Windows 自带 `curl.exe`）：
 
 ```bash
-gh release download materials-v1 --pattern sample-materials.zip --dir ./materials
-cd materials && unzip -q sample-materials.zip -d pdfs   # 29 份 PDF，共 35.3 MB
+curl.exe -L -o sample-materials.zip https://github.com/Undefined-TSK/study-buddy/releases/download/materials-v1/sample-materials.zip
+unzip -q sample-materials.zip -d pdfs   # 29 份 PDF，共 35.3 MB
 ```
 
 ### 12.2 上下文恢复顺序
 
 1. 读本文件 → `PRD.md` 第 5/6 节（课程 → 智能体能力映射，本轮范围 01–04）→ `CHECKLIST.md`（逐条事实）。
 2. 跑质量门，绿了再动代码；红了先修，不加新功能。
-3. 仓库：远端 `https://github.com/Undefined-TSK/study-buddy`（`main`），CI 已跑通；
-   `git push` 用平台注入的 `GH_TOKEN`（已 `gh auth setup-git`）。
-4. **CI 跑 Python 3.12，某些机器本地是 3.14**：注解求值、依赖解析差异只有 CI 会暴露。
-   本地全绿 ≠ CI 绿，改完必须看远端 CI 结果（已真实踩过两次，见 `CHECKLIST.md` 第 8 节）。
+3. 仓库：远端 `https://github.com/Undefined-TSK/study-buddy`（`main`），已推送并跑过 CI；
+   本机没有 `gh` 也没有 `GH_TOKEN`，git 凭据可用，直接 `git push` 即可
+   （旧云开发机那套「平台注入 `GH_TOKEN` + `gh auth setup-git`」在本机不可复现）。
+4. **CI 固定 Python 3.12**，本机也是 3.12.10；注解求值、依赖解析的差异只有换环境才暴露过
+   （旧机器 3.14 上踩过）。本地全绿 ≠ CI 绿，改完必须看远端 CI 结果（见 `CHECKLIST.md` 第 8 节）。
 5. 依赖锁到 `==` 精确版本。升级依赖会改变 OpenAPI，必须同步
    `python scripts/export_contract.py` 与 `npm run contract`，否则契约测试红。
 
 已知坑（真实踩过，别重复排查）：
 
 - `frontend/node_modules` 会无故消失，构建报 `Cannot find module 'vite'` 时先 `npm install`。
-- 测试素材不在仓库里，走 Release：`gh release download materials-v1 --pattern sample-materials.zip`
+- 测试素材不在仓库里，走 Release（本机无 `gh`，用直链 `curl.exe`，见第 12.1 节）
   （29 份 PDF / 35.3 MB，下载地址 `https://github.com/Undefined-TSK/study-buddy/releases/download/materials-v1/sample-materials.zip`）。
   `/tmp` 会被清空，解压后别写死路径；新增素材另起 `materials-v2`，不要覆盖旧 tag。
 - **Windows 上 `core.autocrlf=true` 曾让契约比对误报**：`.gitattributes` 已钉死 `eol=lf`，
@@ -205,6 +217,14 @@ cd materials && unzip -q sample-materials.zip -d pdfs   # 29 份 PDF，共 35.3 
 - 迁移文件只增不改，改历史迁移会启动即报错（校验和不匹配）。
 - 本机没有 docker：`Dockerfile` 只在 CI runner 上验证过「能构建」，容器起服务、
   蓝绿切换、回滚都**没有跑过**，有 docker 的环境先 `docker compose -f deploy/compose.yml up -d --build` 再说。
+- **预发必须叠加覆盖层**：`deploy/compose.yml` 只放开发默认值（`LOG_LEVEL=DEBUG`、CORS 只放行 5173），
+  预发要走 `-f deploy/compose.yml -f deploy/compose.staging.yml`，否则起来是 DEBUG 且 8081 被 CORS 拦。
+  compose 没有单文件内按 `APP_ENV` 分支取默认值的能力，别再尝试把两者塞回一个 `environment` 块。
+- **数据卷名随项目名变化**：合并 compose 后开发卷为 `study-buddy-dev_app-data`、预发卷为
+  `study-buddy-staging_app-data`（旧卷 `study-buddy-dev_dev-data`、`study-buddy-staging_staging-data` 仍在）。
+  在旧环境直接 `up` 会挂新卷、表现为空库，迁移方法见 `README.md`「容器化与发布」。
+- `start_preview.py` 默认只监听 `127.0.0.1`（曾是对外 `0.0.0.0`）：局域网访问要显式 `PREVIEW_HOST=0.0.0.0`，
+  容器里则始终监听 `0.0.0.0`（`Dockerfile` 的 `CMD` 决定），两处不要混为一谈。
 
 下一轮该做什么（按优先级）：
 

@@ -1,5 +1,7 @@
 # study-buddy · AI 学习空间
 
+> 版本 0.5 ｜ 2027-01-01
+
 以「空间」为数据边界的本地 AI 学习助理：资料 → 考点 → 每日清单 → 空间画像，形成闭环。
 后端 FastAPI + SQLAlchemy + SQLite，前端 React 19 + TS + Vite，单用户本地/局域网运行，无登录。
 
@@ -13,21 +15,31 @@
 
 ## 本地启动（Windows / macOS / Linux 同一套命令）
 
-需要 Python 3.12 与 Node 20+。脚本统一是 Python，不依赖 bash。
+需要 Python 3.12（CI 与本机实测版本；`backend/pyproject.toml` 声明 `>=3.11`）与 Node 20+
+（CI 用 20，本机实测 24.18.1）。脚本统一是 Python，不依赖 bash。
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate            # Windows PowerShell；macOS/Linux 用 source .venv/bin/activate
-pip install -e "backend[dev]"     # 后端依赖 + lint/测试工具
+pip install -e "backend[dev]" -i https://mirrors.aliyun.com/pypi/simple/   # 国内直连 PyPI 会超时
 npm ci --prefix frontend          # 前端依赖
 python scripts/quality_gate.py    # lint → 类型 → 测试 → 构建 → 安全扫描 → 契约，全绿再动代码
 python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管 frontend/dist）
 ```
 
+两条国内网络限制，照做即可，别当成 bug 排查：
+
+| 限制 | 表现 | 做法 |
+|---|---|---|
+| PyPI | 直连下 60 MB 级 wheel 超时 | 装依赖加 `-i https://mirrors.aliyun.com/pypi/simple/` |
+| HuggingFace | 直连报 `CERTIFICATE_VERIFY_FAILED` | 嵌入模型走 `HF_ENDPOINT=https://hf-mirror.com`（`start_preview.py` 已默认设置，手动起 uvicorn 要自己设） |
+
 - `start_preview.py` 后台拉起 uvicorn，日志写 `backend/storage/logs/preview.log`，PID 写
-  `backend/storage/runtime/preview.pid`；端口用 `PREVIEW_PORT` 覆盖，需要局域网访问设 `PREVIEW_HOST=0.0.0.0`。
-- 首次上传 PDF 会下载嵌入模型 `bge-small-zh-v1.5`（约 24 MB），脚本默认
-  `HF_ENDPOINT=https://hf-mirror.com`；网络直连 HuggingFace 不通时不设这个变量会走 SSL 失败。
+  `backend/storage/runtime/preview.pid`。**默认只监听 `127.0.0.1`**（不再对外监听 `0.0.0.0`）：
+  同机访问用默认值即可，需要手机或局域网另一台机器访问时显式设 `PREVIEW_HOST=0.0.0.0`
+  （如 `PREVIEW_HOST=0.0.0.0 PREVIEW_PORT=8088 python scripts/start_preview.py`）；
+  端口始终用 `PREVIEW_PORT` 覆盖（默认 5173）。
+- 首次上传 PDF 会下载嵌入模型 `bge-small-zh-v1.5`（约 24 MB），走上面的 `HF_ENDPOINT` 镜像。
 - `frontend/dist` 不存在时先 `npm run build`，否则 `start_preview.py` 直接报错退出。
 
 常用命令：
@@ -42,11 +54,12 @@ python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管
 
 ## 测试素材
 
-29 份真实课程 PDF（35.3 MB）不入仓库，走 GitHub Release：
+29 份真实课程 PDF（35.3 MB）不入仓库，走 GitHub Release。本机没有 `gh`，用直链下载
+（Windows 自带 `curl.exe`；有 `gh` 的环境可用 `gh release download materials-v1 --pattern sample-materials.zip`）：
 
 ```bash
-gh release download materials-v1 --pattern sample-materials.zip --dir ./materials
-cd materials && unzip -q sample-materials.zip -d pdfs
+curl.exe -L -o sample-materials.zip https://github.com/Undefined-TSK/study-buddy/releases/download/materials-v1/sample-materials.zip
+unzip -q sample-materials.zip -d pdfs
 ```
 
 素材说明见 [Release materials-v1](https://github.com/Undefined-TSK/study-buddy/releases/tag/materials-v1)：
@@ -55,13 +68,41 @@ cd materials && unzip -q sample-materials.zip -d pdfs
 ## 容器化与发布
 
 ```bash
-docker compose -f deploy/compose.yml up -d --build                        # 开发（默认 5173）
-APP_ENV=staging APP_PORT=8081 docker compose -f deploy/compose.yml up -d --build   # 预发
+# 开发（默认 5173、LOG_LEVEL=DEBUG、CORS 只放行 5173）
+docker compose -f deploy/compose.yml up -d --build
+
+# 预发（8081、LOG_LEVEL=INFO、CORS 放行 8081）：默认值在 compose.staging.yml 覆盖层里
+APP_ENV=staging APP_PORT=8081 \
+  docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build
 ```
 
-生产蓝绿：`bash scripts/release.sh <tag>`，回滚 `bash scripts/rollback.sh`（仅 Linux 服务器，本机无 docker 未实测）。
+compose 不支持在单文件里按 `APP_ENV` 分支取默认值，所以预发的 `LOG_LEVEL` 与 `CORS_ORIGINS`
+默认值单独放在 `deploy/compose.staging.yml`，其余配置仍继承 `deploy/compose.yml`。
+三个组合都会被 CI 用 `docker compose config` 解析校验（dev / staging / prod），配置写错在 CI 就红。
+
+**数据卷改名（老环境必读）**：dev/staging 两份 compose 合并成一份后，项目名与卷名都变了——
+开发卷由 `study-buddy-dev_dev-data` 变为 `study-buddy-dev_app-data`，预发卷由
+`study-buddy-staging_staging-data` 变为 `study-buddy-staging_app-data`。在旧环境上直接 `up`
+会挂到一个新卷上，表现为**起来是空库、资料全不见**（旧卷没删，数据还在）。要接着用旧数据，
+先把旧卷内容拷贝到新卷再 `up`：
+
+```bash
+docker volume ls | grep study-buddy              # 先看清旧卷名
+docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/to \
+  alpine sh -c "cd /from && cp -a . /to"          # 预发同理，换成 staging 两个卷名
+```
+
+生产蓝绿：`bash scripts/release.sh <tag>`，回滚 `bash scripts/rollback.sh`（仅 Linux 服务器；本机无 docker，
+镜像构建、起服务、蓝绿与回滚均未实测，CI 只验证镜像能构建与 compose 能解析）。
 
 ## 当前边界
 
 实现课程 01–04（资料入库、考点归纳、每日清单、空间画像）；05–14 属下一轮。
 视觉模型通道已实现，但未配置 `LLM_BASE_URL`/`LLM_API_KEY`，风险页仍隔离。
+
+## 当前状态（截至 2027-01-01）
+
+工作区已清空：之前那组未提交的前端重构（`useAsyncResource` 抽取）已修到 `tsc --noEmit` 与 `vite build`
+通过并提交，`python scripts/quality_gate.py` 六步全绿（6/6）。本轮同时收口了代码审查复核的 5 条：
+预发默认值按环境区分、数据卷改名说明、CI 补 compose 配置校验、`app/llm/__init__.py` docstring 纠正、
+`start_preview.py` 默认监听收窄到 `127.0.0.1`。下一步按 `CHECKLIST.md` 第 9 节继续。
