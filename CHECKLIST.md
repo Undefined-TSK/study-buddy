@@ -148,6 +148,7 @@
 - [ ] 步骤 8：深浅色模式、间距刻度统一、动效与无障碍打磨
 - [x] 文档版本统一到 0.6 并补日期（2027-01-01）：`AGENTS.md` / `PRD.md` / `CHECKLIST.md` / `README.md`
 - [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`（HEAD），`origin/main` 已同步；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
+- [x] 后端技术债 6 项（WAL/busy_timeout、500 堆栈日志、`requires-python` 收窄到 3.12、工具空间隔离与真实嵌入接口、删死代码 `create_schema`、`APP_VERSION=0.6.0`）已推送 `7b373d1`；远端 CI run [53124544559](https://github.com/Undefined-TSK/study-buddy/actions/runs/53124544559) 的 `quality-gate` 与 `image` 两个 job 均 success
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
