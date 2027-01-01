@@ -14,6 +14,8 @@
 - [x] `.gitignore` 排除 `vendor/ node_modules/ dist/ storage/ .env`
 - [x] 清理过期产物：删除旧探针向量库 2 个、孤儿 parsed/spaces 目录 9 个
 - [x] 清理死代码：`document_service.utc_now`、`errors.IngestionFailed`、4 处未使用 import
+- [x] 干净克隆可独立跑通：`git clone` → `pip install -e "backend[dev]"` → `npm ci` → 质量门退出码 0、51 项测试通过（Python 3.12 实测）
+- [x] 仓库不含 `vendor/ storage/ dist/` 与任何样本数据；新环境是空库，首启自动建表并下载嵌入模型
 
 ## 1 规则与注入（每轮任务前置）
 

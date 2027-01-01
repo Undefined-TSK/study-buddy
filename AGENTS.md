@@ -125,29 +125,44 @@ CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一�
 
 ## 12 交接（新会话从这里接手）
 
-项目已可用，`bash scripts/quality-gate.sh` 全绿即代表地基完好。按下面顺序恢复上下文：
+### 12.1 全新克隆第一步（对方环境没有 vendor 与 node_modules）
 
-1. 读本文件 → `PRD.md` 第 5/6 节（甲方 14 节课全貌与本轮范围 01–04）→ `CHECKLIST.md`（逐条事实）。
-2. 跑 `bash scripts/quality-gate.sh`，全绿再动代码；红了先修，不写新功能。
-3. 本地起服务：`bash start-preview.sh` → http://127.0.0.1:5173（前端已构建，FastAPI 同源托管）。
-4. 仓库：远端 `https://github.com/Undefined-TSK/study-buddy`（分支 `main`），CI 已跑通；
+```bash
+git clone https://github.com/Undefined-TSK/study-buddy.git && cd study-buddy
+python3.12 -m venv .venv && source .venv/bin/activate      # CI 与镜像都用 3.12
+pip install -e "backend[dev]"                              # 依赖已锁 ==，dev 含 pytest/httpx/ruff
+npm ci --prefix frontend
+bash scripts/quality-gate.sh                               # 六步全绿即地基完好
+bash start-preview.sh                                      # http://127.0.0.1:5173
+```
+
+已在干净克隆 + Python 3.12 下实测：`pip install -e "backend[dev]"` + `npm ci` 后质量门全绿、51 项测试通过。
+仓库不含 `backend/vendor`、`storage/`、`frontend/dist`，也不含任何样本文档与数据库——
+新环境是空库，`start-preview.sh` 首次启动会自动建表并下载嵌入模型（需网络）。
+
+### 12.2 上下文恢复顺序
+
+1. 读本文件 → `PRD.md` 第 5/6 节（课程 → 智能体能力映射，本轮范围 01–04）→ `CHECKLIST.md`（逐条事实）。
+2. 跑质量门，绿了再动代码；红了先修，不加新功能。
+3. 仓库：远端 `https://github.com/Undefined-TSK/study-buddy`（`main`），CI 已跑通；
    `git push` 用平台注入的 `GH_TOKEN`（已 `gh auth setup-git`）。
-   注意：CI 跑 Python 3.12、本地跑 3.14，注解与依赖版本差异只有 CI 会暴露——
-   本地全绿不等于 CI 绿，**改完必须看远端 CI 结果**。
-5. 依赖已锁版本（`backend/pyproject.toml` 全 `==`）。升级依赖会改变 OpenAPI，
-   必须同步 `python scripts/export_contract.py` 与 `npm run contract`，否则契约测试红。
+4. **CI 跑 Python 3.12，某些机器本地是 3.14**：注解求值、依赖解析差异只有 CI 会暴露。
+   本地全绿 ≠ CI 绿，改完必须看远端 CI 结果（已真实踩过两次，见 `CHECKLIST.md` 第 8 节）。
+5. 依赖锁到 `==` 精确版本。升级依赖会改变 OpenAPI，必须同步
+   `python backend/scripts/export_contract.py` 与 `npm run contract`，否则契约测试红。
 
 已知坑（真实踩过，别重复排查）：
 
 - `frontend/node_modules` 会无故消失，构建报 `Cannot find module 'vite'` 时先 `npm install`。
-- `/tmp` 会被清空；素材包在 `/workspace/.uploads/*_压缩.zip`，需要时重新解压，不要写死路径。
-- 后端依赖在 `backend/vendor`，必须 `PYTHONPATH=vendor`，否则 `import fastapi` 失败。
+- 素材包在 `/workspace/.uploads/*_压缩.zip`（29 份真实 PDF），`/tmp` 会被清空，用完即解压，别写死路径。
+- 源码目录里没有 `backend/vendor` 时不需要 `PYTHONPATH=vendor`，用 venv 里的 site-packages 即可；
+  `quality-gate.sh` 里那行 `PYTHONPATH=vendor` 在缺目录时会自然回退，不影响结果。
 - 迁移文件只增不改，改历史迁移会启动即报错（校验和不匹配）。
-- 本机没有 docker，`Dockerfile` 与 `deploy/compose.*.yml` 都**没有实测过**；有 docker 的环境先跑
-  `docker build -t ai-study-agent:dev .` 再谈发布。
+- 本机（原开发环境）没有 docker：`Dockerfile` 只在 CI runner 上验证过「能构建」，容器起服务、
+  蓝绿切换、回滚都**没有跑过**，有 docker 的环境先 `docker compose -f deploy/compose.dev.yml up -d --build` 再说。
 
 下一轮该做什么（按优先级）：
 
-1. 配 `LLM_BASE_URL`/`LLM_API_KEY`，实测 214 页风险页的视觉解析（当前全部隔离，未验证）。
-2. 建远端仓库并在远端跑一次 CI（`.github/workflows/ci.yml` 未在远端执行过）。
+1. 配 `LLM_BASE_URL`/`LLM_API_KEY`，把 214 页风险页的视觉解析实测出来（当前全部隔离，代码已就绪）。
+2. 用 docker 环境补齐运行态验证：起服务、`release.sh` 蓝绿切换、`rollback.sh` 回滚。
 3. 甲方 05–10 需要「练习 → 错误 → 掌握度」闭环，属独立一轮，不要在现有骨架上硬塞。

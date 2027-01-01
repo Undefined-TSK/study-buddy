@@ -11,7 +11,7 @@ ok() { printf '✔ %s\n' "$1"; }
 die() { printf '✘ %s\n' "$1" >&2; exit 1; }
 
 step "1/6 lint（ruff，规则基线见 backend/pyproject.toml）"
-command -v ruff >/dev/null 2>&1 || die "缺少 ruff，先安装：pip install 'ruff>=0.9'"
+command -v ruff >/dev/null 2>&1 || die "缺少 ruff，先安装：pip install -e \"backend[dev]\""
 (cd backend && ruff check app tests)
 ok "lint 通过"
 
