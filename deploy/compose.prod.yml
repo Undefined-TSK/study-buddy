@@ -1,0 +1,53 @@
+# 生产环境：蓝绿两色 + nginx 反代。同一镜像 tag 同时只跑一色，切换由 scripts/release.sh 完成。
+# 密钥只从宿主环境或 .env 注入（${VAR:-} 形式），不写进本文件、不进镜像。
+name: ai-study-prod
+
+x-prod-env: &prod-env
+  APP_ENV: prod
+  LOG_LEVEL: INFO
+  STORAGE_DIR: /data
+  DATABASE_URL: sqlite:////data/app.db
+  QDRANT_PATH: /data/qdrant
+  MODELS_DIR: /data/models
+  VECTOR_DIMENSIONS: "512"
+  AUTO_INGEST: "1"
+  MAX_DOCUMENT_SIZE_BYTES: "26214400"
+  CORS_ORIGINS: ${PUBLIC_ORIGIN:-http://localhost:8080}
+  HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+  LLM_BASE_URL: ${LLM_BASE_URL:-}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_VISION_MODEL: ${LLM_VISION_MODEL:-qwen-vl-max}
+
+services:
+  app-blue:
+    image: ai-study-agent:${IMAGE_TAG:-prod}
+    profiles: ["blue"]
+    environment: *prod-env
+    ports:
+      - "127.0.0.1:8081:8000"
+    volumes:
+      - prod-data:/data
+    restart: always
+    stop_grace_period: 30s
+
+  app-green:
+    image: ai-study-agent:${IMAGE_TAG:-prod}
+    profiles: ["green"]
+    environment: *prod-env
+    ports:
+      - "127.0.0.1:8082:8000"
+    volumes:
+      - prod-data:/data
+    restart: always
+    stop_grace_period: 30s
+
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./active.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: always
+
+volumes:
+  prod-data:

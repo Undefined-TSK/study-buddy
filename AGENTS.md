@@ -1,0 +1,122 @@
+# AI 学习空间 · 工程规则（唯一来源）
+
+> 任何任务开始前先读本文件。产品范围见 `PRD.md`，验收事实见 `CHECKLIST.md`。
+> `.cursorrules` 与 `/workspace/.trae/hooks/inject-rules.sh`（TRAE 每轮注入）都以本文件为准，不要另写一份。
+
+## 0 项目坐标
+
+| 项 | 值 |
+|---|---|
+| 根目录 | `ai-study-agent/` |
+| 后端 | `backend/`，FastAPI + SQLAlchemy + SQLite |
+| 前端 | `frontend/`，React 19 + TypeScript + Vite，原生 CSS 令牌 |
+| 契约 | `contracts/openapi.json`（由后端导出，前端类型由它生成） |
+| 依赖位置 | 后端 `backend/vendor`（`PYTHONPATH=backend/vendor`），前端 `frontend/node_modules` |
+| 本地预览 | `bash start-preview.sh` → http://127.0.0.1:5173（FastAPI 同源托管 `frontend/dist`） |
+| 测试 | `cd backend && PYTHONPATH=vendor python3 -m pytest -q` |
+| 构建 | `cd frontend && npm run build` |
+| 契约同步 | `python scripts/export_contract.py` → `npm run contract` |
+| 质量门（提交前唯一入口） | `bash scripts/quality-gate.sh`（lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约） |
+| 容器化 | `docker compose -f deploy/compose.{dev,staging}.yml up -d --build` |
+| 发布 / 回滚 | `bash scripts/release.sh <tag>` / `bash scripts/rollback.sh` |
+
+## 1 技术栈（已定稿，不得擅自替换）
+
+前端 React 19 + TS + Vite + 原生 CSS + lucide-react；后端 FastAPI + Pydantic v2；
+ORM SQLAlchemy 2.0 + SQLite（WAL、外键开启）；迁移自研 append-only（不用 Alembic）；
+向量 Qdrant 本地模式 + FastEmbed `bge-small-zh-v1.5`（512 维）；
+PDF 解析 PyMuPDF + 质量闸门，复杂版面走 `AdvancedParser`；
+异步任务进程内单 Worker 线程池 + `documents.status` 状态机（不用 Celery/Redis）；
+对象存储本地文件系统；当前单用户本地运行，无鉴权；部署单镜像 + `/api/health`。
+
+不引入 LangChain / LangGraph：编排需求只有「一次请求 → 一个结构化对象」，
+自研薄客户端 [client.py](backend/app/llm/client.py) 足够，且不锁死模型厂商。
+新增依赖前先问：标准库或已有封装能否满足？能则不加。
+
+## 2 分层与目录
+
+`routers → services → repositories → models`，依赖单向，禁止反向 import。
+
+- `routers/`：只做参数接收、调用 service、返回 schema；不写业务分支、不碰 DB。
+- `services/`：业务逻辑、事务边界、跨资源编排、外部失败补偿。
+- `repositories/`：只做查询与持久化，不含业务判断。
+- `models.py`：表定义；主键 UUID 字符串，唯一约束落在 DB。
+- `schemas.py`：契约唯一来源。
+- `migrations/versions/`：只增不改，已发布迁移被改动会启动失败。
+- `frontend/src/contract.generated.ts`：生成物，禁止手改。
+- `frontend/src/api.ts`：唯一 HTTP 封装，组件内禁止直接 `fetch`。
+
+## 3 命名
+
+Python 模块/函数/变量 `snake_case`、类 `PascalCase`、常量 `UPPER_SNAKE`；
+TS 变量/函数 `camelCase`、类型 `PascalCase`、组件 `PascalCase.tsx`；
+跨层字段一律 `snake_case`，前后端同名同义；布尔 `is_/has_/can_`，数量 `_count`，
+时间 `_at` 且为 UTC ISO 8601。
+
+## 4 接口约定
+
+- 前缀 `/api`，资源复数，路径参数为 UUID 字符串。
+- 成功：资源体按契约返回；列表统一 `{items, total, limit, offset}`；删除 `204` 无 body。
+- 失败：`{"error": {"code": "SPACE_NOT_FOUND", "message": "可读中文", "details": null}}`，
+  `code` 来自 `app/errors.py`，禁止抛裸 `HTTPException`。
+- 写操作携带业务身份作幂等键（文档用 `document_id`）。
+- 改契约的顺序固定：`schemas.py` → 导出 OpenAPI → 生成前端类型；三步缺一不可。
+
+## 5 数据
+
+主键 UUID；唯一性由 DB 约束拦截，服务层只翻译错误码；
+必须同时成功的写入放进同一事务；文件写入失败要回滚记录并清理残留；
+分页统一 `limit`（默认 20，上限 200）、`offset`（≥0）；
+破坏性变更走 expand-contract，分多次发布：
+1. expand：加新列/新表（可空或带默认值），代码同时兼容新旧结构；
+2. migrate：回填数据，读写先切到新结构，旧结构继续保留；
+3. contract：确认没有代码再读旧结构后，才在后续发布中删除。
+SQLite 单写者 + 启动即迁移，所以「带结构变更的发布」不许用蓝绿：先停服发布 expand，
+跑通后再走正常的蓝绿代码发布。
+
+## 6 配置与密钥
+
+所有配置只从环境变量读取，集中在 `app/config.py` 并在启动时校验；
+禁止硬编码密钥、Token、绝对路径；`.env*`、`storage/` 不进仓库、不进镜像、不进日志；
+日志不得输出密钥、完整请求体、用户文件内容。
+
+## 7 异常
+
+禁止省略异常捕获；IO、解析、外部调用必须显式处理并映射为统一错误码；
+捕获后要么补偿（重试/回滚/清理），要么带上下文抛出；禁止 `except: pass`；
+外部调用先记 INTENT 再执行，结果未知走对账，不盲目重试。
+
+## 8 前端
+
+禁止 `any`；类型只从契约推导；
+颜色只能用 `styles.css` 顶部 `:root` 的语义令牌（`--paper* / --ink* / --navy / --muted* / --line* / --accent* / --green* / --orange* / --danger*`），禁止裸色值与 `rgba()`；
+深色模式只改 `@media (prefers-color-scheme: dark)` 里的令牌值，组件内不写条件样式；
+`prefers-reduced-motion` 下关闭非必要动效；`(pointer: coarse)` 下交互目标不小于 40×40；
+交互元素必须有可见焦点态；状态区分客户端态与服务端态，服务端态走 `api.ts`。
+
+## 9 质量门（提交前必须全绿）
+
+唯一入口：`bash scripts/quality-gate.sh`，任一步失败立即阻断，不许跳步、不许只看最后一步。
+顺序：`ruff check app tests` → `tsc --noEmit` → `pytest` → `vite build` → `scripts/security_scan.py` → 产物与契约校验。
+CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一套更宽松的标准。
+资金与权限逻辑必须有集成或契约测试；只断言「非空」的测试不接受；
+禁止 Mock 冒充生产实现（测试可用注入边界，生产代码不得有假数据分支）；
+不引入未使用依赖，不保留死代码，不复用旧命名。
+
+## 10 当前产品边界
+
+已实现：空间管理、1:1 Agent、PDF 资料管理与解析闸门、双向量库、
+考点归纳、每日复习清单、空间画像。
+未实现（候选，不得擅自开工）：讲题、验算、错题、模拟卷、抽背卡、
+报告/PPT、四六级专项、多用户登录、公网部署。
+
+## 11 工作流（每次任务照此执行）
+
+1. 先读本文件；改动前用 `Grep`/`Read` 确认真实代码，不凭记忆断言。
+2. 契约先行：改 `schemas.py` → 导出 OpenAPI → 生成前端类型，再动实现。
+3. 实现时优先复用现有封装（`api.ts`、`repositories`、`services`、`storage.py`），不新建平行实现。
+4. 每次改完立即验证：`pytest` + `tsc --noEmit` + `vite build`；未跑通不得声称完成。
+5. 每完成一个环节停下汇报：做了什么、证据是什么、还剩什么、需要用户决策什么。
+6. 关键产出换隔离上下文复核（子代理或独立测试），不让写它的上下文自我确认。
+7. 文档只留三份：本文件（规则）、`PRD.md`（需求）、`CHECKLIST.md`（事实）。
+   被否决或合并的条目直接删除或合并，不保留过期口径。

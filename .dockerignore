@@ -1,0 +1,20 @@
+# 镜像上下文排除：密钥、运行时数据、依赖目录、构建产物都不进镜像
+.git
+.github
+.uploads
+.env
+.env.*
+!.env.example
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+backend/vendor
+backend/storage
+backend/tests
+frontend/node_modules
+frontend/dist
+deploy/active.conf
+*.db
+*.db-wal
+*.db-shm

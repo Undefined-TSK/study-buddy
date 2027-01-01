@@ -1,0 +1,31 @@
+# 开发环境：同一份 Dockerfile，仅配置不同。数据走独立卷，不碰本地 backend/storage。
+name: ai-study-dev
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: ai-study-agent:dev
+    environment:
+      APP_ENV: dev
+      LOG_LEVEL: DEBUG
+      STORAGE_DIR: /data
+      DATABASE_URL: sqlite:////data/app.db
+      QDRANT_PATH: /data/qdrant
+      MODELS_DIR: /data/models
+      VECTOR_DIMENSIONS: "512"
+      AUTO_INGEST: "1"
+      MAX_DOCUMENT_SIZE_BYTES: "26214400"
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    ports:
+      - "127.0.0.1:5173:8000"
+    volumes:
+      - dev-data:/data
+    restart: unless-stopped
+
+volumes:
+  dev-data:

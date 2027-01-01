@@ -1,0 +1,9 @@
+# 规则唯一来源：AGENTS.md（本文件只保留不可协商的硬约束，不重复正文）
+
+1. 动工前先读 `AGENTS.md`，按 `routers → services → repositories → models` 分层写，禁止反向依赖。
+2. 契约先行：改 `backend/app/schemas.py` → 导出 `contracts/openapi.json` → 生成 `frontend/src/contract.generated.ts`；前端禁止手写接口类型、禁止 `any`。
+3. 统一错误信封 `{"error":{"code","message","details"}}`，禁止裸 `HTTPException`；禁止省略异常捕获。
+4. 配置只读环境变量并在启动时校验；禁止硬编码密钥，密钥不进仓库、镜像、日志。
+5. 唯一约束落到 DB；迁移只增不改；必须同时成功的写入放同一事务。
+6. 提交前 `pytest` + `tsc --noEmit` + `vite build` + 契约漂移检查全绿才算完成。
+7. 不引入用不上的依赖，不保留死代码，不用 Mock 冒充生产功能。

@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# 依赖与产物（本地安装，不进仓库）
+backend/vendor/
+frontend/node_modules/
+
+# 运行时数据：数据库、文件、模型、向量库、日志、PID
+backend/storage/
+*.db
+*.db-wal
+*.db-shm
+
+# 构建产物
+frontend/dist/
+
+# 发布过程生成的反代配置（由 scripts/release.sh 从 deploy/nginx.conf 生成）
+deploy/active.conf
+
+# 配置与密钥
+.env
+.env.*
+!.env.example
+
+# 编辑器与系统
+.DS_Store
+.idea/
+.vscode/
