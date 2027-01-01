@@ -132,7 +132,7 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 ## 当前状态（截至 2027-01-01）
 
 最新一轮验收修复（2027-01-01，提交 `73c9118`，已推送 `origin/main`）：资料状态统一为「待复核」、新增「待复核页」查看器（按真实风险页翻页、显示页码/状态/隔离原因，支持键盘左右键）、修正 PDF 折角对比度，并清理无意义英文小标、重复信息与装饰，前端文案改用中文标点。
-同日补齐练习与抽背卡面板的 Playwright E2E（`frontend/e2e/practice-panels.spec.ts`），E2E 共 6 条通过。
+同日补齐练习与抽背卡面板的 Playwright E2E（`frontend/e2e/practice-panels.spec.ts`），E2E 共 6 条通过（提交 `05e5cb4`，远端 CI run [53149040664](https://github.com/Undefined-TSK/study-buddy/actions/runs/53149040664) 的 `quality-gate` 与 `image` 均 success）。
 `python scripts/quality_gate.py` 七步全绿：后端 73 项测试、前端 31 项（9 个文件）、安全扫描 86 个文件 0 命中、契约 31 条路径 / 61 个类型无漂移；远端 CI run [53142328290](https://github.com/Undefined-TSK/study-buddy/actions/runs/53142328290) 的 `quality-gate` 与 `image` 均 success（对应验收修复提交 `73c9118`）。
 再前一轮落地 05–10：后端新增迁移 `0004_practice_chain` 与 16 条练习/错题/抽背卡路由，前端新增「练习」「抽背卡」两个标签页，已推送 `origin/main`（提交 `985eb81`），远端 CI run [53136944277](https://github.com/Undefined-TSK/study-buddy/actions/runs/53136944277) 的 `quality-gate` 与 `image` 均 success。
 

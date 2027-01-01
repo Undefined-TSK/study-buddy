@@ -203,11 +203,12 @@
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
-- [x] 仓库克隆到 `D:\study-buddy`（`main`，克隆时提交 `79a26f3`；验收修复提交 `73c9118`，本地与 `origin/main` 同步；旧文里记的 `4537d17` 在库中不存在，已纠正）
+- [x] 仓库克隆到 `D:\study-buddy`（`main`，克隆时提交 `79a26f3`；验收修复提交 `73c9118`，练习/抽背卡 E2E 提交 `05e5cb4`，本地与 `origin/main` 同步；旧文里记的 `4537d17` 在库中不存在，已纠正）
 - [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
 - [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，补练习/抽背卡 E2E 后）七步全绿：`ruff` / `tsc --noEmit` / 后端 73 项 / 前端 31 项（9 个测试文件）/ `vite build` / 安全扫描 86 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 31 路径 / 61 类型无漂移）
 - [x] 验收修复已提交推送 `73c9118`，Playwright E2E 4 条通过；远端 CI run [53142328290](https://github.com/Undefined-TSK/study-buddy/actions/runs/53142328290) 的 `quality-gate` 与 `image` 均 success
+- [x] 练习/抽背卡 E2E 补测已提交推送 `05e5cb4`，E2E 6 条通过；远端 CI run [53149040664](https://github.com/Undefined-TSK/study-buddy/actions/runs/53149040664) 的 `quality-gate` 与 `image` 均 success
 - [x] `python scripts/quality_gate.py` 在提交 `c5e6cf2` 上七步全绿：后端 62 项、前端 20 项测试通过，安全扫描 72 个文件命中 0 项，契约无漂移
 - [x] `python scripts/quality_gate.py` 在发布链路复跑这一轮（2027-01-01，`1b31bd3` + 本轮脚本收口）七步全绿：`ruff` / `tsc --noEmit` / 后端 62 项 / 前端 20 项（7 个测试文件）/ `vite build`（282.24 kB js，gzip 85.56 kB）/ 安全扫描 72 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约无漂移）
 - [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 62 项通过
