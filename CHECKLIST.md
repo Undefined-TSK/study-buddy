@@ -77,6 +77,7 @@
 - [x] 对比度实测：代码里实际出现的 19 组「文字/底色」令牌组合，浅色与深色两套下全部 ≥ 4.5:1（WCAG AA）；本轮新增样式只用语义令牌，无裸色值与 `rgba()`
 - [x] 焦点态保留 `outline: 3px solid` + `offset 3px`，描边色改为令牌，深色下同样可见
 - [x] `prefers-reduced-motion` 与 `:root[data-motion="reduced"]` 关闭动画与过渡；`(pointer: coarse)` 下交互目标抬到 40×40
+- [x] 界面动效性能（2027-01-01）：弹窗遮罩 `.dialog-backdrop` 与移动端顶栏 `.mobile-header` 移除 `backdrop-filter`，按钮与资料行悬停去掉 `box-shadow` 过渡（只保留 `transform` 与颜色过渡）；Playwright 采样弹窗开合、按钮悬停、移动端抽屉全部 0 帧超过 20ms（修复前弹窗 180ms 入场掉 5–6 帧），稳定 60fps
 - [~] 间距未统一刻度：实际取值 1–50px 手调，未收敛到 4px 体系；改动会牵动全部布局，留给独立设计轮次
 
 ## 5 解析与向量
@@ -205,14 +206,16 @@
 - [ ] 11–13（课程报告/PPT、四六级与考证专项、配置打包迁移）：**未开工**，启动前需用户确认范围
 - [x] 练习/抽背卡的 E2E 与真实浏览器实测：已补齐（见第 7 节，`frontend/e2e/practice-panels.spec.ts`，E2E 7 条通过）
 - [x] 本轮前端验收修复（2027-01-01）：复核页固定画框 + 页面草图骨架（翻页/加载不跳高度、整页图完整可见）、智能体默认同名与独立改名（后端 `PATCH /api/spaces/{space_id}/agent` + 契约 32 路径/62 类型）、移除智能体卡片「下一步」标签、新增设置入口（深色/浅色/跟随系统、减少动效，localStorage 持久化）、重做 PDF 圆角折角图标；已提交推送 `5342889`，质量门 7/7 全绿（后端 74、前端 33、E2E 7、安全扫描 88 个文件 0 命中、2 个 assets、契约 32 路径/62 类型无漂移），远端 CI run [53156200264](https://github.com/Undefined-TSK/study-buddy/actions/runs/53156200264) 的 `quality-gate` 与 `image` 均 success
+- [x] 本轮动效性能修复（2027-01-01）：去掉弹窗遮罩与移动端顶栏的 `backdrop-filter`、去掉按钮/资料行悬停的 `box-shadow` 过渡，只动画合成属性；已提交推送 `4eaa0ba`，质量门 7/7 全绿（后端 74、前端 33、E2E 7、安全扫描 88 个文件 0 命中、2 个 assets、契约 32 路径/62 类型无漂移），远端 CI run [53157830327](https://github.com/Undefined-TSK/study-buddy/actions/runs/53157830327) 的 `quality-gate` 与 `image` 均 success
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
 - [x] 仓库克隆到 `D:\study-buddy`（`main`，克隆时提交 `79a26f3`；验收修复提交 `73c9118`，练习/抽背卡 E2E 提交 `05e5cb4`，本地与 `origin/main` 同步；旧文里记的 `4537d17` 在库中不存在，已纠正）
 - [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
-- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，本轮前端验收修复后）七步全绿：`ruff` / `tsc --noEmit` / 后端 74 项 / 前端 33 项（9 个测试文件）/ `vite build` / 安全扫描 88 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 32 路径 / 62 类型无漂移）；浏览器实测复核页画框高度 504px 不跳变、整页图完整显示、设置深色/减少动效持久化、智能体改名刷新保持、无控制台报错
-- [x] 本轮前端验收修复已提交推送 `5342889`，E2E 7 条通过；远端 CI run [53156200264](https://github.com/Undefined-TSK/study-buddy/actions/runs/53156200264) 的 `quality-gate` 与 `image` 均 success；本地 `main` 与 `origin/main` 同步
+- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，本轮动效性能修复后）七步全绿：`ruff` / `tsc --noEmit` / 后端 74 项 / 前端 33 项（9 个测试文件）/ `vite build` / 安全扫描 88 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 32 路径 / 62 类型无漂移）；浏览器实测复核页画框高度 504px 不跳变、整页图完整显示、设置深色/减少动效持久化、智能体改名刷新保持、无控制台报错；动效帧采样稳定 60fps、无超过 20ms 的帧
+- [x] 本轮动效性能修复已提交推送 `4eaa0ba`，E2E 7 条通过；质量门 7/7 全绿，远端 CI run [53157830327](https://github.com/Undefined-TSK/study-buddy/actions/runs/53157830327) 的 `quality-gate` 与 `image` 均 success；本地 `main` 与 `origin/main` 同步
+- [x] 前一轮前端验收修复已提交推送 `5342889`，E2E 7 条通过；远端 CI run [53156200264](https://github.com/Undefined-TSK/study-buddy/actions/runs/53156200264) 的 `quality-gate` 与 `image` 均 success；本地 `main` 与 `origin/main` 同步
 - [x] 验收修复已提交推送 `73c9118`，Playwright E2E 4 条通过；远端 CI run [53142328290](https://github.com/Undefined-TSK/study-buddy/actions/runs/53142328290) 的 `quality-gate` 与 `image` 均 success
 - [x] 练习/抽背卡 E2E 补测已提交推送 `05e5cb4`，E2E 6 条通过；远端 CI run [53149040664](https://github.com/Undefined-TSK/study-buddy/actions/runs/53149040664) 的 `quality-gate` 与 `image` 均 success
 - [x] `python scripts/quality_gate.py` 在提交 `c5e6cf2` 上七步全绿：后端 62 项、前端 20 项测试通过，安全扫描 72 个文件命中 0 项，契约无漂移

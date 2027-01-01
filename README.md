@@ -131,7 +131,9 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 
 ## 当前状态（截至 2027-01-01）
 
-最新一轮前端验收修复（2027-01-01，提交 `5342889`，已推送 `origin/main`）：复核页改为固定画框 + 页面草图骨架（加载/翻页不跳高度、整页图完整可见）、智能体展示名默认与空间同名并支持独立改名（新增 `PATCH /api/spaces/{space_id}/agent`）、移除卡片「下一步」标签、新增侧栏设置入口（深浅色与减少动效，存浏览器 localStorage）、重做 PDF 圆角折角图标。远端 CI run [53156200264](https://github.com/Undefined-TSK/study-buddy/actions/runs/53156200264) 的 `quality-gate` 与 `image` 均 success。
+最新一轮动效性能修复（2027-01-01，提交 `4eaa0ba`，已推送 `origin/main`）：移除弹窗遮罩与移动端顶栏的 `backdrop-filter`，按钮与资料行悬停不再过渡 `box-shadow`（只动画 `transform` 与颜色，180ms 缓出曲线）；Playwright 帧采样弹窗开合、按钮悬停、移动端抽屉均无超过 20ms 的帧（修复前弹窗 180ms 入场动画掉 5–6 帧），质量门 7/7 全绿、E2E 7 条通过；远端 CI run [53157830327](https://github.com/Undefined-TSK/study-buddy/actions/runs/53157830327) 的 `quality-gate` 与 `image` 均 success。
+
+前一轮前端验收修复（2027-01-01，提交 `5342889`，已推送 `origin/main`）：复核页改为固定画框 + 页面草图骨架（加载/翻页不跳高度、整页图完整可见）、智能体展示名默认与空间同名并支持独立改名（新增 `PATCH /api/spaces/{space_id}/agent`）、移除卡片「下一步」标签、新增侧栏设置入口（深浅色与减少动效，存浏览器 localStorage）、重做 PDF 圆角折角图标。远端 CI run [53156200264](https://github.com/Undefined-TSK/study-buddy/actions/runs/53156200264) 的 `quality-gate` 与 `image` 均 success。
 `python scripts/quality_gate.py` 七步全绿：后端 74 项测试、前端 33 项（9 个文件）、安全扫描 88 个文件 0 命中、契约 32 条路径 / 62 个类型无漂移；E2E 7 条通过（真实后端 + 真实解析）。
 更早一轮补齐练习与抽背卡面板 E2E（提交 `05e5cb4`，远端 CI run [53149040664](https://github.com/Undefined-TSK/study-buddy/actions/runs/53149040664) 的 `quality-gate` 与 `image` 均 success）；再前一轮落地 05–10（提交 `985eb81`，CI run [53136944277](https://github.com/Undefined-TSK/study-buddy/actions/runs/53136944277) success）与验收修复（提交 `73c9118`，CI run [53142328290](https://github.com/Undefined-TSK/study-buddy/actions/runs/53142328290) success）。
 
