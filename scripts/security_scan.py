@@ -16,9 +16,6 @@ SCAN_TARGETS = [
     "frontend/src",
     "scripts",
     "deploy",
-    "docker-compose.dev.yml",
-    "docker-compose.staging.yml",
-    "docker-compose.prod.yml",
     "Dockerfile",
 ]
 SKIP_DIRS = {".git", "node_modules", "vendor", "dist", "storage", "__pycache__"}

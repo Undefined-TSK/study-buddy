@@ -6,25 +6,23 @@
 ## 0 环境与工程地基
 
 - [x] 目录分离：`backend/`（FastAPI）与 `frontend/`（React）
-- [x] 后端依赖装 `backend/vendor`，`PYTHONPATH=backend/vendor` 可运行
+- [x] 后端依赖装进 `.venv`（`pip install -e "backend[dev]"`），不依赖 `PYTHONPATH=vendor`
 - [x] 前端依赖 `frontend/node_modules` 可安装、可构建
-- [x] `start-preview.sh` 用 `setsid` 启动，PPID=1，实测返回 200
+- [x] `scripts/start_preview.py` 后台拉起 uvicorn 并轮询 `/api/health`，实测返回 200
 - [x] 页面与 API 同端口 5173，FastAPI 同源托管 `frontend/dist`
-- [x] 日志写 `storage/logs/`，PID 写 `storage/runtime/`
-- [x] `.gitignore` 排除 `vendor/ node_modules/ dist/ storage/ .env`
+- [x] 日志写 `backend/storage/logs/`，PID 写 `backend/storage/runtime/`
+- [x] `.gitignore` 排除 `.venv/ node_modules/ dist/ storage/ .env`
 - [x] 清理过期产物：删除旧探针向量库 2 个、孤儿 parsed/spaces 目录 9 个
 - [x] 清理死代码：`document_service.utc_now`、`errors.IngestionFailed`、4 处未使用 import
-- [x] 干净克隆可独立跑通：`git clone` → `pip install -e "backend[dev]"` → `npm ci` → 质量门退出码 0、51 项测试通过（Python 3.12 实测）
-- [x] 仓库不含 `vendor/ storage/ dist/` 与任何样本数据；新环境是空库，首启自动建表并下载嵌入模型
+- [x] 干净克隆可独立跑通：`git clone` → `pip install -e "backend[dev]"` → `npm ci` → 质量门退出码 0（Python 3.12 实测）
+- [x] 仓库不含 `.venv/ storage/ dist/` 与任何样本数据；新环境是空库，首启自动建表
 
 ## 1 规则与注入（每轮任务前置）
 
 - [x] `AGENTS.md` 为规则唯一来源（技术栈、分层、命名、契约、数据、配置、异常、前端、质量门、产品边界）
 - [x] `.cursorrules` 只保留 7 条硬约束并指向 `AGENTS.md`，不重复正文
-- [x] `/workspace/AGENTS.md` 工作区级通行规则
-- [x] `/workspace/.trae/hooks.json` 注册 `UserPromptSubmit` 注入
-- [x] `/workspace/.trae/hooks/inject-rules.sh` 实测输出 6642 字节，超长自动截断
 - [x] 规则逐条对齐原始要求：目录结构、命名、统一响应、禁硬编码密钥、禁省异常、分层边界、契约先行、测试金字塔、三环境、零停机、幂等与对账
+- [ ] 云开发机时代的 `/workspace/.trae/hooks/inject-rules.sh` 自动注入未随仓库迁移，本机不再生效（需要时按 `AGENTS.md` 第 0 节人工对齐）
 
 ## 2 接口契约
 
@@ -94,44 +92,58 @@
 
 ## 7 测试
 
-- [x] `pytest` 51 项全部通过（本地 3.14 与独立 3.12 环境各跑一遍）
+- [x] `pytest` 49 项全部通过（本地 3.12 Windows 与 3.12 Linux 环境各跑一遍）
 - [x] 导入健康检查 2 项：模块导入、类体注解不得被同名方法遮蔽（正反向验证，移除修复后能抓到 5 处）
 - [x] 契约测试 3 项（快照、路由、类型漂移）
 - [x] 迁移测试 3 项（顺序幂等、篡改拦截、老库升级）
 - [x] 集成测试：唯一冲突、分页、级联删除、空间隔离、状态流转
-- [x] LLM 客户端 6 项（结构化输出、schema 降级、非法 JSON、未配置、工具注册、工具隔离）
+- [x] LLM 客户端 4 项（结构化输出、schema 降级、非法 JSON、未配置）
 - [x] 视觉解析 6 项（风险页解锁、失败隔离、公式块、越界页、未配置）
 - [x] lint 基线钉在 `backend/pyproject.toml`：`ruff check app tests` 全绿（E/F/I/UP/B/SIM/RUF，豁免 B008 与迁移文件 E501）
-- [x] 质量门脚本 `scripts/quality-gate.sh` 实测退出码 0：lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约
-- [x] 安全扫描 6 条规则反向自测全部命中（SEC001–SEC006），当日扫描 58 个文件 0 命中
+- [x] 质量门脚本 `scripts/quality_gate.py` 实测退出码 0：lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约
+- [x] 安全扫描 6 条规则反向自测全部命中（SEC001–SEC006），当日扫描 59 个文件 0 命中
 - [ ] 前端组件测试（当前以浏览器实测替代）
 - [ ] E2E 自动化（当前手工浏览器验证）
 
 ## 8 部署
 
-- [x] 静态站点已发布：https://37t8in0q355qadzuyhn.traesite.cn（仅自己可见，301.27 KB）
+- [x] 静态站点曾在云开发机发布：https://37t8in0q355qadzuyhn.traesite.cn（仅界面，无 API；本机未复查）
 - [x] 确认平台只支持静态与 Node.js 20，Python 后端无法直接发布
 - [x] 本地全功能预览 `http://127.0.0.1:5173` 可访问
 - [x] `Dockerfile` 多阶段：`node:20-slim` 构建前端 + `python:3.12-slim` 运行，依赖只读 `backend/pyproject.toml`（可编辑安装保证 `frontend/dist` 与 `storage` 路径正确），非 root 用户、内置 `/api/health` 健康检查
 - [x] `.dockerignore` 排除 `.env*`、`backend/storage`、`vendor`、`node_modules`、`dist`（由安全扫描 SEC008 守卫）
-- [x] 三套配置同码不同值：`deploy/compose.dev.yml`（DEBUG、5173、独立卷）、`compose.staging.yml`（INFO、8081）、`compose.prod.yml`（蓝绿 `app-blue`/`app-green` + nginx 网关 8080）
+- [x] 两套配置：`deploy/compose.yml`（开发/预发共用，靠 `APP_ENV`/`LOG_LEVEL`/`APP_PORT` 切值）、`deploy/compose.prod.yml`（蓝绿 `app-blue`/`app-green` + nginx 网关 8080）
 - [x] 密钥只走 `${VAR:-}` 注入，不落 compose 文件、不进镜像、不进日志
 - [x] 零停机脚本 `scripts/release.sh`：起目标色 → 60 次健康轮询 → 切 nginx 上游 → 停旧色 → 写发布记录
 - [x] 一键回滚脚本 `scripts/rollback.sh`：读 `backend/storage/runtime/releases.log` 回到上一版镜像与颜色
 - [x] 服务器端不直接暴露容器：蓝色/绿色仅绑定 `127.0.0.1:8081|8082` 供健康检查，对外只有网关
 - [x] 反代模板生成与上游切换的 sed 逻辑实测通过（`__UPSTREAM__` → `app-blue` → `app-green`）
-- [x] CI 模板 `.github/workflows/ci.yml`：调用同一份 `quality-gate.sh`，另有镜像可构建校验
-- [x] 仓库推送到 https://github.com/Undefined-TSK/study-buddy（`main`，85 文件，敏感目录 0 命中）
+- [x] CI 模板 `.github/workflows/ci.yml`：调用同一份 `scripts/quality_gate.py`，另有镜像可构建校验
+- [x] 仓库推送到 https://github.com/Undefined-TSK/study-buddy（`main`）
 - [x] 远端 CI 真实跑通：`quality-gate` 与 `image`（`docker build`）两个作业均 success
 - [x] CI 首跑抓到两个只有 3.12 才暴露的缺陷并已修复：类体注解被同名方法遮蔽、依赖未锁导致契约快照漂移
-- [x] 依赖锁到已验证版本后，独立 Python 3.12 虚拟环境重装复跑 51 项全过
+- [x] 依赖锁到已验证版本后，独立 Python 3.12 虚拟环境重装复跑全过
 - [ ] 容器起服务与蓝绿切换演练：CI 只验证了镜像能构建，运行态仍需 docker 环境
 - [ ] 蓝绿切换与回滚的端到端演练：同上，未执行
 
 ## 9 剩余工作
 
-- [x] 步骤 6：质量门、CI 模板、Dockerfile、三套 compose、蓝绿与回滚脚本
+- [x] 步骤 6：质量门、CI 模板、Dockerfile、compose、蓝绿与回滚脚本
+- [x] 推仓库并在远端真跑一次 CI
 - [ ] 步骤 7：视觉模型实测（无端点，标记未验证）、其余 28 份素材批量探针
 - [ ] 步骤 8：深浅色模式、间距刻度统一、动效与无障碍打磨
-- [ ] 推仓库并在远端真跑一次 CI（等用户指令）
 - [ ] 文档定稿：本文件与 `PRD.md` 的版本记录
+
+## 10 本机交接（2027-01-01，Windows 11）
+
+- [x] 仓库克隆到 `D:\study-buddy`（`main`，4537d17 之后的工作区）
+- [x] 本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本
+- [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
+- [x] `python scripts/quality_gate.py` 六步全绿，49 项测试通过
+- [x] `python scripts/start_preview.py` 起服务，`/api/health` 与 `/` 均返回 200
+- [x] 浏览器实测：空间列表、四面板切换正常，控制台无报错
+- [x] 接口冒烟实测：建空间 201、重名 409、缺空间 404、上传 PDF → 解析 3 页 → 3 条向量 → `ready`、考点归纳 9 条、画像 200、计划生成 21 条任务
+- [x] 嵌入模型走 `HF_ENDPOINT=https://hf-mirror.com` 下载成功（11.7 秒，512 维）；直连 HuggingFace 会 SSL 失败
+- [x] `.gitattributes` 钉死 `eol=lf` 并给契约生成器加换行归一化，修掉 Windows 上 `core.autocrlf` 导致的契约测试误报
+- [ ] 本机无 docker：镜像构建、容器运行、蓝绿与回滚仍未实测
+- [ ] 本机无 `gh` 且未配置凭据：推送结果见交接说明

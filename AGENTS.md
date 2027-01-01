@@ -28,7 +28,7 @@
    不引入项目里没有的依赖，不用 `any` 绕过类型，命名与目录跟现有代码保持一致。
 10. **关键产出换隔离上下文复核。** 用子代理或独立测试复核，不让写它的上下文自我确认；
     结论靠事实与测试，不接受「我觉得可以」。
-11. **本地绿 ≠ CI 绿。** 每轮改完跑 `bash scripts/quality-gate.sh`，推送后必须看远端 CI 结果。
+11. **本地绿 ≠ CI 绿。** 每轮改完跑 `python scripts/quality_gate.py`，推送后必须看远端 CI 结果。
 12. **不要擅自扩大范围。** `PRD.md` 第 6 节标「未实现」的能力（05–14、多用户、公网部署）
     不得顺手开工，要做先与用户确认。
 
@@ -38,18 +38,18 @@
 |---|---|
 | 产品名 | AI 学习空间 |
 | 仓库名 | `study-buddy` |
-| 根目录 | `ai-study-agent/` |
+| 根目录 | `study-buddy/` |
 | 后端 | `backend/`，FastAPI + SQLAlchemy + SQLite |
 | 前端 | `frontend/`，React 19 + TypeScript + Vite，原生 CSS 令牌 |
 | 契约 | `contracts/openapi.json`（由后端导出，前端类型由它生成） |
-| 依赖位置 | 后端 `backend/vendor`（`PYTHONPATH=backend/vendor`），前端 `frontend/node_modules` |
-| 本地预览 | `bash start-preview.sh` → http://127.0.0.1:5173（FastAPI 同源托管 `frontend/dist`） |
-| 测试 | `cd backend && PYTHONPATH=vendor python3 -m pytest -q` |
+| 依赖位置 | 后端 `.venv` 虚拟环境，前端 `frontend/node_modules` |
+| 本地预览 | `python scripts/start_preview.py` → http://127.0.0.1:5173（FastAPI 同源托管 `frontend/dist`） |
+| 测试 | `cd backend && python -m pytest -q` |
 | 构建 | `cd frontend && npm run build` |
-| 契约同步 | `python scripts/export_contract.py` → `npm run contract` |
-| 质量门（提交前唯一入口） | `bash scripts/quality-gate.sh`（lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约） |
-| 容器化 | `docker compose -f deploy/compose.{dev,staging}.yml up -d --build` |
-| 发布 / 回滚 | `bash scripts/release.sh <tag>` / `bash scripts/rollback.sh` |
+| 契约同步 | `python scripts/export_contract.py` → `npm run contract`（在 `frontend/` 下） |
+| 质量门（提交前唯一入口） | `python scripts/quality_gate.py`（lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约） |
+| 容器化 | `docker compose -f deploy/compose.yml`（开发/预发，靠 `APP_ENV` 切换）；生产蓝绿见 `deploy/compose.prod.yml` |
+| 发布 / 回滚 | `bash scripts/release.sh <tag>` / `bash scripts/rollback.sh`（仅 Linux 服务器） |
 
 ## 1 技术栈（已定稿，不得擅自替换）
 
@@ -127,7 +127,7 @@ SQLite 单写者 + 启动即迁移，所以「带结构变更的发布」不许�
 
 ## 9 质量门（提交前必须全绿）
 
-唯一入口：`bash scripts/quality-gate.sh`，任一步失败立即阻断，不许跳步、不许只看最后一步。
+唯一入口：`python scripts/quality_gate.py`，任一步失败立即阻断，不许跳步、不许只看最后一步。
 顺序：`ruff check app tests` → `tsc --noEmit` → `pytest` → `vite build` → `scripts/security_scan.py` → 产物与契约校验。
 CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一套更宽松的标准。
 资金与权限逻辑必须有集成或契约测试；只断言「非空」的测试不接受；
@@ -154,20 +154,23 @@ CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一�
 
 ## 12 交接（新会话从这里接手）
 
-### 12.1 全新克隆第一步（对方环境没有 vendor 与 node_modules）
+### 12.1 全新克隆第一步（本机没有 `.venv` 与 `node_modules`）
 
 ```bash
 git clone https://github.com/Undefined-TSK/study-buddy.git && cd study-buddy
-python3.12 -m venv .venv && source .venv/bin/activate      # CI 与镜像都用 3.12
-pip install -e "backend[dev]"                              # 依赖已锁 ==，dev 含 pytest/httpx/ruff
+python -m venv .venv && .venv\Scripts\activate            # Windows；macOS/Linux 用 source .venv/bin/activate
+pip install -e "backend[dev]"                             # 依赖已锁 ==，dev 含 pytest/httpx/ruff
 npm ci --prefix frontend
-bash scripts/quality-gate.sh                               # 六步全绿即地基完好
-bash start-preview.sh                                      # http://127.0.0.1:5173
+python scripts/quality_gate.py                            # 六步全绿即地基完好
+python scripts/start_preview.py                           # http://127.0.0.1:5173
 ```
 
-已在干净克隆 + Python 3.12 下实测：`pip install -e "backend[dev]"` + `npm ci` 后质量门全绿、51 项测试通过。
-仓库不含 `backend/vendor`、`storage/`、`frontend/dist`，也不含任何样本文档与数据库——
-新环境是空库，`start-preview.sh` 首次启动会自动建表并下载嵌入模型（需网络）。
+脚本一律是 Python，Windows 与 Linux 同源，不依赖 bash（`release.sh`/`rollback.sh` 除外，那两个只在服务器跑）。
+
+已实测两次：Python 3.12 干净克隆下质量门全绿；Windows 11 + Python 3.12.10 + Node 24 本机
+跑通「解析 3 页 → 3 条向量 → 9 条考点 → 21 条任务」，测试 49 项通过。
+仓库不含 `.venv`、`storage/`、`frontend/dist`，也不含任何样本文档与数据库——
+新环境是空库，首次启动自动建表；首次上传 PDF 才会下载嵌入模型（走 `HF_ENDPOINT` 镜像）。
 
 测试素材走 GitHub Release，不入仓库：
 
@@ -185,7 +188,7 @@ cd materials && unzip -q sample-materials.zip -d pdfs   # 29 份 PDF，共 35.3 
 4. **CI 跑 Python 3.12，某些机器本地是 3.14**：注解求值、依赖解析差异只有 CI 会暴露。
    本地全绿 ≠ CI 绿，改完必须看远端 CI 结果（已真实踩过两次，见 `CHECKLIST.md` 第 8 节）。
 5. 依赖锁到 `==` 精确版本。升级依赖会改变 OpenAPI，必须同步
-   `python backend/scripts/export_contract.py` 与 `npm run contract`，否则契约测试红。
+   `python scripts/export_contract.py` 与 `npm run contract`，否则契约测试红。
 
 已知坑（真实踩过，别重复排查）：
 
@@ -193,11 +196,15 @@ cd materials && unzip -q sample-materials.zip -d pdfs   # 29 份 PDF，共 35.3 
 - 测试素材不在仓库里，走 Release：`gh release download materials-v1 --pattern sample-materials.zip`
   （29 份 PDF / 35.3 MB，下载地址 `https://github.com/Undefined-TSK/study-buddy/releases/download/materials-v1/sample-materials.zip`）。
   `/tmp` 会被清空，解压后别写死路径；新增素材另起 `materials-v2`，不要覆盖旧 tag。
-- 源码目录里没有 `backend/vendor` 时不需要 `PYTHONPATH=vendor`，用 venv 里的 site-packages 即可；
-  `quality-gate.sh` 里那行 `PYTHONPATH=vendor` 在缺目录时会自然回退，不影响结果。
+- **Windows 上 `core.autocrlf=true` 曾让契约比对误报**：`.gitattributes` 已钉死 `eol=lf`，
+  生成器 `--check` 也做了换行归一化，别再删这两处。
+- **国内网络**：`pip` 直连 PyPI 下载 60 MB 级 wheel 会超时，用镜像
+  （实测阿里云 `-i https://mirrors.aliyun.com/pypi/simple/` 可用）；
+  HuggingFace 直连会 `CERTIFICATE_VERIFY_FAILED`，嵌入模型必须走 `HF_ENDPOINT=https://hf-mirror.com`
+  （`start_preview.py` 已默认设置）。
 - 迁移文件只增不改，改历史迁移会启动即报错（校验和不匹配）。
-- 本机（原开发环境）没有 docker：`Dockerfile` 只在 CI runner 上验证过「能构建」，容器起服务、
-  蓝绿切换、回滚都**没有跑过**，有 docker 的环境先 `docker compose -f deploy/compose.dev.yml up -d --build` 再说。
+- 本机没有 docker：`Dockerfile` 只在 CI runner 上验证过「能构建」，容器起服务、
+  蓝绿切换、回滚都**没有跑过**，有 docker 的环境先 `docker compose -f deploy/compose.yml up -d --build` 再说。
 
 下一轮该做什么（按优先级）：
 

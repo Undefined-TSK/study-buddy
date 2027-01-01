@@ -1,4 +1,1 @@
-from app.llm.client import LlmClient
-from app.llm.tools import ToolRegistry, ToolSpec, build_space_tools
-
-__all__ = ["LlmClient", "ToolRegistry", "ToolSpec", "build_space_tools"]
+"""大模型接入层：自研薄客户端 + 浏览器侧视觉解析，不引入 LangChain / LangGraph。"""

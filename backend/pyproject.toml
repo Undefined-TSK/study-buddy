@@ -21,10 +21,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = [
-    "httpx>=0.27,<1",
-    "pytest>=8,<10",
-]
 # 开发/CI 用的完整工具链：`pip install -e "backend[dev]"` 即可跑质量门
 dev = [
     "httpx>=0.27,<1",

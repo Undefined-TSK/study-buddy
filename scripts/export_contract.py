@@ -1,14 +1,16 @@
 """导出 OpenAPI 契约快照到 contracts/openapi.json。
 
 前端类型由这份快照生成，因此导出必须在「改完 schemas 之后、改前端之前」执行。
+用法：python scripts/export_contract.py
 """
 
 import json
 import sys
 from pathlib import Path
 
-BACKEND_DIR = Path(__file__).resolve().parents[1]
-CONTRACT_PATH = BACKEND_DIR.parent / "contracts" / "openapi.json"
+ROOT = Path(__file__).resolve().parent.parent
+BACKEND_DIR = ROOT / "backend"
+CONTRACT_PATH = ROOT / "contracts" / "openapi.json"
 
 sys.path.insert(0, str(BACKEND_DIR))
 

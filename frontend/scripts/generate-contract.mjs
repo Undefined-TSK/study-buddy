@@ -86,8 +86,10 @@ const routes = `export const apiRoutes = ${JSON.stringify(paths, null, 2)} as co
 const content = `${header}\n${blocks.join("\n\n")}\n\n${routes}`;
 
 if (process.argv.includes("--check")) {
+  // 归一化换行：Windows 上 core.autocrlf 会把工作区文件转成 CRLF，逐字节比对会误报。
+  const normalize = (text) => text.replace(/\r\n/g, "\n");
   const current = existsSync(outputPath) ? readFileSync(outputPath, "utf8") : "";
-  if (current !== content) {
+  if (normalize(current) !== normalize(content)) {
     console.error("contract.generated.ts 与契约不一致，请运行 npm run contract 后提交。");
     process.exit(1);
   }

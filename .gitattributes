@@ -1,0 +1,12 @@
+# 仓库内一律 LF：Windows 上 core.autocrlf=true 会把工作区转成 CRLF，
+# 导致「生成文件与契约逐字节比对」和 bash 脚本在本地误报。以下规则强制所有文本文件用 LF。
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.pdf binary
+*.zip binary
+*.woff2 binary

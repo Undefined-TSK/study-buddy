@@ -19,10 +19,3 @@ export type StudyTask = StudyTaskResponse;
 export type SpaceProfile = SpaceProfileResponse;
 export type SelfLevel = SpaceProfile["self_level"];
 export type TaskStatus = StudyTask["status"];
-
-export interface Paged<T> {
-  items: T[];
-  total: number;
-  limit: number;
-  offset: number;
-}

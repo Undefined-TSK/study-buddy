@@ -1,0 +1,35 @@
+# 开发 / 预发共用一份 compose：同一份 Dockerfile，只靠环境变量切换取值。
+# 开发（默认）：      docker compose -f deploy/compose.yml up -d --build
+# 预发：              APP_ENV=staging LOG_LEVEL=INFO APP_PORT=8081 \
+#                     docker compose -f deploy/compose.yml up -d --build
+# 生产（蓝绿）见 deploy/compose.prod.yml。
+name: study-buddy-${APP_ENV:-dev}
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: study-buddy:${APP_ENV:-dev}
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      STORAGE_DIR: /data
+      DATABASE_URL: sqlite:////data/app.db
+      QDRANT_PATH: /data/qdrant
+      MODELS_DIR: /data/models
+      VECTOR_DIMENSIONS: "512"
+      AUTO_INGEST: "1"
+      MAX_DOCUMENT_SIZE_BYTES: "26214400"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-5173}:8000"
+    volumes:
+      - app-data:/data
+    restart: unless-stopped
+
+volumes:
+  app-data:
