@@ -2065,6 +2065,16 @@ h3 {
   accent-color: var(--navy);
 }
 
+/* 与 .level-option 同一口径：焦点环画在整颗胶囊上；勾选框自身的环关掉，避免双环 */
+.weak-option input:focus-visible {
+  outline: none;
+}
+
+.weak-option:has(input:focus-visible) {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+
 .weak-option--active {
   border-color: var(--navy);
   background: var(--accent-soft);

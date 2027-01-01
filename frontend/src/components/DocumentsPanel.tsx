@@ -201,6 +201,8 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
         type="file"
         accept="application/pdf,.pdf"
         aria-label="选择 PDF 文件"
+        // 视觉隐藏后焦点落在 1px 裁剪区里等于看不见，键盘入口统一走上面的「上传 PDF」按钮。
+        tabIndex={-1}
         disabled={uploading}
         onChange={handleUpload}
       />
