@@ -136,6 +136,9 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
    用查询参数而不用路径，是因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`。
 2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留，后端提交 `e8d0fb4`）：`pytest` 53 项全部通过，
    但**仍无生产调用方**，尚未进入任何真实请求链路。
+3. 前端测试收尾（提交 `0e8ac09`）：组件测试 6 文件 18 用例、Playwright E2E 3 条，本机全部通过；
+   `python scripts/quality_gate.py` 七步全绿（7/7，新增第 4 步前端单测）。E2E 实测一份单页 PDF
+   从上传到「已入库」约 6 秒，跑在独立临时库上，不碰本地真实数据。
 
 之前那组前端重构（`useAsyncResource` 抽取）已在前一轮修到 `tsc --noEmit` 与 `vite build` 通过并提交，
 `python scripts/quality_gate.py` 六步全绿（6/6）；上一轮代码审查的 5 条（预发默认值按环境区分、
