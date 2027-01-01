@@ -12,10 +12,11 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { api, documentContentUrl, getErrorMessage, reviewImageUrl } from "../api";
+import { api, documentContentUrl, getErrorMessage } from "../api";
 import type { Document, DocumentStatus, Space } from "../types";
 import { useAsyncResource } from "../useAsyncResource";
 import { Dialog } from "./Dialog";
+import { ReviewPagesDialog } from "./ReviewPagesDialog";
 import { useToast } from "./Toast";
 
 interface DocumentsPanelProps {
@@ -33,8 +34,8 @@ const STATUS_META: Record<DocumentStatus, { label: string; tone: string }> = {
   stored: { label: "待解析", tone: "neutral" },
   parsing: { label: "解析中", tone: "active" },
   ready: { label: "已入库", tone: "ok" },
-  partial_ready: { label: "部分入库", tone: "warn" },
-  needs_review: { label: "需复核", tone: "warn" },
+  partial_ready: { label: "待复核", tone: "warn" },
+  needs_review: { label: "待复核", tone: "warn" },
   failed: { label: "解析失败", tone: "danger" },
 };
 
@@ -70,6 +71,7 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
   const [deletingDocument, setDeletingDocument] = useState<Document | null>(null);
   const [documentDeleting, setDocumentDeleting] = useState(false);
   const [documentDeleteError, setDocumentDeleteError] = useState<string | null>(null);
+  const [reviewingDocument, setReviewingDocument] = useState<Document | null>(null);
 
   // 上传接口返回的状态是 stored（已入队未开跑），只认 parsing 会导致页面停在「待解析」不动。
   // stored 与 parsing 都属于解析未完成，两者都要继续轮询，直到后端给出终态。
@@ -174,11 +176,10 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
     >
       <div className="section-heading">
         <div>
-          <span className="eyebrow">COURSE MATERIALS</span>
           <h2 id="documents-title">
             PDF 资料 <span className="title-count">{space.document_count}</span>
           </h2>
-          <p>上传课程讲义、试卷与参考材料；解析只在本地完成，风险页会单独标记。</p>
+          <p>上传课程讲义、试卷与参考材料。未能可靠提取文字的页面会标为「待复核」，并排除在检索之外。</p>
         </div>
         <button
           type="button"
@@ -223,7 +224,7 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
         <p className="inline-hint" role="status">
           <LoaderCircle className="spin" size={16} aria-hidden="true" />
           {pendingParseCount > 1 ? `正在解析 ${pendingParseCount} 份资料…` : "正在解析资料…"}
-          解析完成后会自动切换为「已入库」。
+          解析完成后会自动更新为最新状态。
         </p>
       )}
 
@@ -278,21 +279,27 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
                   <h3 title={document.name}>{document.name}</h3>
                   <p title={document.original_filename}>{document.original_filename}</p>
                   <div className="document-meta">
-                    <span>{formatSize(document.size_bytes)}</span>
-                    <span>{formatDate(document.created_at)}</span>
-                    <span className={`status-chip status-chip--${meta.tone}`}>
-                      {document.status === "parsing" && (
-                        <LoaderCircle className="spin" size={12} aria-hidden="true" />
-                      )}
-                      {meta.label}
-                    </span>
-                    {document.page_count > 0 && <span>{document.page_count} 页</span>}
-                    {document.chunk_count > 0 && <span>{document.chunk_count} 段</span>}
-                    {document.risk_page_count > 0 && (
-                      <span className="status-chip status-chip--warn">
-                        {document.risk_page_count} 页待复核
+                    <div className="document-meta__status">
+                      <span className={`status-chip status-chip--${meta.tone}`}>
+                        {document.status === "parsing" && (
+                          <LoaderCircle className="spin" size={12} aria-hidden="true" />
+                        )}
+                        {meta.label}
                       </span>
-                    )}
+                      {document.risk_page_count > 0 && (
+                        <span className="document-risk-note">
+                          {document.risk_page_count} 页未纳入检索
+                        </span>
+                      )}
+                    </div>
+                    <div className="document-meta__facts">
+                      <span>{formatSize(document.size_bytes)}</span>
+                      <span>{formatDate(document.created_at)}</span>
+                      {document.page_count > 0 && <span>共 {document.page_count} 页</span>}
+                      {document.chunk_count > 0 && (
+                        <span>已入库 {document.chunk_count} 段</span>
+                      )}
+                    </div>
                   </div>
                   {document.error_message && (
                     <p className="document-error" role="alert">
@@ -312,16 +319,15 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
                     <span>查看</span>
                   </a>
                   {document.risk_page_count > 0 && (
-                    <a
+                    <button
+                      type="button"
                       className="button button--small button--secondary"
-                      href={reviewImageUrl(document.id, 1)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`查看 ${document.name} 的第 1 页审阅图`}
+                      aria-label={`查看 ${document.name} 的待复核页，共 ${document.risk_page_count} 页`}
+                      onClick={() => setReviewingDocument(document)}
                     >
                       <ImageIcon size={16} aria-hidden="true" />
-                      <span>审阅图</span>
-                    </a>
+                      <span>待复核页</span>
+                    </button>
                   )}
                   <button
                     type="button"
@@ -453,6 +459,11 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
           </button>
         </div>
       </Dialog>
+
+      <ReviewPagesDialog
+        document={reviewingDocument}
+        onClose={() => setReviewingDocument(null)}
+      />
     </section>
   );
 }

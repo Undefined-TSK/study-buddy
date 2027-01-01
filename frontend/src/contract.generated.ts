@@ -163,6 +163,7 @@ export type IngestionReport = {
   page_count: number;
   parser_name: string;
   parser_version: string;
+  risk_page_details: RiskPageDetail[];
   risk_pages: number[];
   status: "stored" | "parsing" | "ready" | "partial_ready" | "needs_review" | "failed";
   status_counts: Record<string, number>;
@@ -297,6 +298,12 @@ export type PracticeSubmitResponse = {
   resolved_errors: number;
   session_id: string;
   status: "active" | "finished" | "abandoned";
+};
+
+export type RiskPageDetail = {
+  page_number: number;
+  reasons: string[];
+  status: "ready_text" | "needs_ocr" | "needs_advanced_parse" | "blank";
 };
 
 export type SpaceDeleteRequest = {

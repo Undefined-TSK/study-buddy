@@ -498,7 +498,7 @@ def parse_pdf(
         "本地管线只准入 ready_text 页；公式候选和表格检测是启发式的，不能保证识别所有复杂版面。"
     ]
     if risk_pages:
-        warnings.append(f"{len(risk_pages)} 个风险页已隔离并渲染审阅图，未生成文本 chunks。")
+        warnings.append(f"{len(risk_pages)} 个风险页已隔离并渲染待复核页图像，未生成文本 chunks。")
     if not chunks:
         warnings.append("没有符合质量闸门的文本 chunks；需要 OCR、高级解析或人工复核。")
 
@@ -637,6 +637,26 @@ def _apply_advanced_parse(
 
     summary["status"] = "completed" if summary["parsed_pages"] else "failed"
     summary["chunk_count"] = len(new_chunks)
+    parsed_pages = set(summary["parsed_pages"])
+    manifest["risk_pages"] = [
+        page_number for page_number in risk_pages if page_number not in parsed_pages
+    ]
+    if summary["parsed_pages"]:
+        manifest["warnings"] = [
+            warning
+            for warning in manifest.get("warnings", [])
+            if not warning.startswith(f"{len(risk_pages)} 个风险页已隔离")
+        ]
+        if manifest["risk_pages"]:
+            unresolved_count = len(manifest["risk_pages"])
+            manifest["warnings"].append(
+                f"{unresolved_count} 个风险页仍隔离并渲染待复核页图像，"
+                "未生成文本 chunks。"
+            )
+        else:
+            manifest["warnings"].append(
+                f"{len(summary['parsed_pages'])} 个风险页已由视觉解析补充入库。"
+            )
     if new_chunks:
         parsed.chunks.extend(new_chunks)
         _write_jsonl(parsed.chunks_path, parsed.chunks)

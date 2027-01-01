@@ -56,7 +56,6 @@ export function TopicPanel({ spaceId, documentCount, onCountChange }: TopicPanel
     <section className="panel-section" aria-labelledby="topics-title" aria-busy={loading || analyzing}>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">EXAM POINTS</span>
           <h2 id="topics-title">
             考点归纳 <span className="title-count">{topics.length}</span>
           </h2>

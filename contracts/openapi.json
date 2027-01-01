@@ -840,6 +840,13 @@
             "title": "Parser Version",
             "type": "string"
           },
+          "risk_page_details": {
+            "items": {
+              "$ref": "#/components/schemas/RiskPageDetail"
+            },
+            "title": "Risk Page Details",
+            "type": "array"
+          },
           "risk_pages": {
             "items": {
               "type": "integer"
@@ -887,6 +894,7 @@
           "page_count",
           "status_counts",
           "risk_pages",
+          "risk_page_details",
           "chunk_count",
           "vector_count",
           "warnings"
@@ -1686,6 +1694,38 @@
           "mastery"
         ],
         "title": "PracticeSubmitResponse",
+        "type": "object"
+      },
+      "RiskPageDetail": {
+        "properties": {
+          "page_number": {
+            "title": "Page Number",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ready_text",
+              "needs_ocr",
+              "needs_advanced_parse",
+              "blank"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page_number",
+          "status",
+          "reasons"
+        ],
+        "title": "RiskPageDetail",
         "type": "object"
       },
       "SpaceDeleteRequest": {

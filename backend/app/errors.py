@@ -109,7 +109,7 @@ class InvalidPdf(AppError):
 class ReviewPageNotFound(AppError):
     code = "REVIEW_PAGE_NOT_FOUND"
     status_code = 404
-    message = "该页没有可查看的审阅图。"
+    message = "该页没有可查看的待复核页图像。"
 
 
 class StudyTaskNotFound(AppError):

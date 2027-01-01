@@ -85,6 +85,22 @@ function AppContent() {
     if (spaceId === selectedSpaceId) clearSpace("replace");
   }, [clearSpace, selectedSpaceId]);
 
+  const totalDocuments = spaces.reduce((total, space) => total + space.document_count, 0);
+  const summaryTitle = loading
+    ? "正在加载学习空间…"
+    : loadError
+      ? "暂无法读取空间列表"
+      : spaces.length === 0
+        ? "准备好第一门课程"
+        : `${spaces.length} 个学习空间`;
+  const summaryMeta = loading
+    ? "请稍候"
+    : loadError
+      ? "请看左侧提示"
+      : spaces.length === 0
+        ? "新建空间后上传课程资料"
+        : `共 ${totalDocuments} 份 PDF 资料`;
+
   return (
     <>
       <AppShell
@@ -107,23 +123,23 @@ function AppContent() {
         ) : (
           <section className="welcome-panel">
             <div className="welcome-copy">
-              <span className="eyebrow">ACADEMIC DESK · 课程学习空间</span>
               <h1>{spaces.length === 0 && !loading ? "从第一间学习空间开始。" : "为一门课，留一张安静的书桌。"}</h1>
-              <p>选择或新建学习空间，集中管理课程 PDF 资料，并查看这门课的一对一专属 Agent。</p>
+              <p>选择或新建学习空间，管理课程 PDF、考点与复习计划。</p>
               <button type="button" className="button button--primary" onClick={openCreate}>
                 <Plus size={18} aria-hidden="true" />
                 新建学习空间
                 <ArrowRight size={17} aria-hidden="true" />
               </button>
             </div>
-            <div className="index-card-scene" aria-hidden="true">
-              <div className="index-card index-card--back" />
+            <div className="index-card-scene">
+              <div className="index-card index-card--back" aria-hidden="true" />
               <div className="index-card index-card--front">
-                <div className="index-card__top"><BookOpen size={25} /><span>COURSE DESK</span></div>
-                <strong>课程资料，各就其位。</strong>
-                <div className="index-card__rule" />
-                <div className="index-card__meta"><FileText size={17} />PDF COLLECTION</div>
-                <span className="index-card__number">01</span>
+                <div className="index-card__top"><BookOpen size={25} /><span>空间概览</span></div>
+                <strong>{summaryTitle}</strong>
+                <div className="index-card__meta">
+                  <FileText size={17} aria-hidden="true" />
+                  {summaryMeta}
+                </div>
               </div>
             </div>
           </section>
@@ -133,7 +149,7 @@ function AppContent() {
       <Dialog
         open={createOpen}
         title="新建学习空间"
-        description="用课程名称命名，例如“高等数学 A”。系统会为空间建立专属 Agent。"
+        description="用课程名称命名，例如“高等数学 A”。"
         onClose={() => { if (!creating) setCreateOpen(false); }}
         closeDisabled={creating}
       >

@@ -73,7 +73,14 @@ def test_advanced_parser_unlocks_risk_pages(tmp_path: Path):
     )
     assert parser.calls == [[1]]
     assert summary["status"] == "ready"
+    assert summary["risk_pages"] == []
     assert summary["chunk_count"] == 1
+    manifest = json.loads(
+        (tmp_path / "storage" / "parsed" / "doc-scan" / "manifest.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert manifest["risk_pages"] == []
     chunks = [
         json.loads(line)
         for line in (tmp_path / "storage" / "parsed" / "doc-scan" / "chunks.jsonl")
@@ -99,6 +106,7 @@ def test_failed_pages_keep_document_in_review_state(tmp_path: Path):
         advanced_parser=RecordingParser("x", fail_pages={1}),
     )
     assert summary["status"] == "needs_review"
+    assert summary["risk_pages"] == [1]
     assert summary["advanced_parse"]["failed_pages"] == [1]
 
 

@@ -7,13 +7,11 @@ import {
   CalendarDays,
   ClipboardList,
   FileText,
-  Fingerprint,
   Layers,
   LoaderCircle,
   PencilLine,
   RefreshCw,
   ScanSearch,
-  ShieldCheck,
   Trash2,
   UserRound,
 } from "lucide-react";
@@ -210,24 +208,28 @@ export function SpaceWorkspace({
     );
   }
 
-  const normalizedAgentId = space.agent.id
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(0, 8)
-    .toUpperCase();
+  const nextStep =
+    space.document_count === 0
+      ? {
+          tab: "下一步：上传资料",
+          guidance: "先上传课程 PDF，解析完成后就能归纳考点、排复习计划。",
+        }
+      : topicCount === 0
+        ? {
+            tab: "下一步：分析考点",
+            guidance: `已有 ${space.document_count} 份资料，去「考点」页归纳可复习的学习单元。`,
+          }
+        : {
+            tab: "当前进度",
+            guidance: `已有 ${topicCount} 个考点，可以生成每日复习计划，或去「练习」巩固掌握度。`,
+          };
 
   return (
     <div className="workspace">
       <header className="workspace-header">
         <div>
-          <span className="eyebrow">LEARNING SPACE / 学习空间</span>
           <h1>{space.name}</h1>
-          <p className="workspace-meta">
-            创建于 {formatDate(space.created_at)}
-            <span aria-hidden="true">·</span>
-            {space.document_count} 份 PDF 资料
-            <span aria-hidden="true">·</span>
-            {topicCount} 个考点
-          </p>
+          <p className="workspace-meta">创建于 {formatDate(space.created_at)}</p>
         </div>
         <div className="workspace-actions">
           <button
@@ -258,26 +260,23 @@ export function SpaceWorkspace({
       </header>
 
       <section className="agent-card" aria-labelledby="agent-title">
-        <div className="agent-card__tab">SPACE AGENT · 专属</div>
+        <div className="agent-card__tab">{nextStep.tab}</div>
         <div className="agent-card__icon" aria-hidden="true">
           <Bot size={31} strokeWidth={1.6} />
         </div>
         <div className="agent-card__content">
-          <span className="agent-card__kicker">当前空间的课程学习搭档</span>
-          <h2 id="agent-title">{space.agent.display_name}</h2>
-          <div className="agent-card__details">
-            <span title={`完整 Agent ID：${space.agent.id}`}>
-              <Fingerprint size={16} aria-hidden="true" />
-              AG-{normalizedAgentId || space.agent.id}
-            </span>
-            <span>
-              <ShieldCheck size={16} aria-hidden="true" />
-              一对一 / 空间隔离
-            </span>
-          </div>
+          <h2 id="agent-title">学习助手</h2>
+          <p className="agent-card__guidance">{nextStep.guidance}</p>
         </div>
-        <div className="agent-card__folio" aria-hidden="true">
-          1 : 1
+        <div className="agent-card__stats">
+          <div className="agent-card__stat">
+            <strong>{space.document_count}</strong>
+            <span>份资料</span>
+          </div>
+          <div className="agent-card__stat">
+            <strong>{topicCount}</strong>
+            <span>个考点</span>
+          </div>
         </div>
       </section>
 
@@ -329,7 +328,7 @@ export function SpaceWorkspace({
       <Dialog
         open={renameOpen}
         title="重命名学习空间"
-        description="新名称会同步显示在空间列表、专属 Agent 与当前工作台。"
+        description="新名称会同步显示在空间列表与当前工作台。"
         onClose={() => {
           if (!renaming) setRenameOpen(false);
         }}
@@ -378,7 +377,7 @@ export function SpaceWorkspace({
       <Dialog
         open={deleteOpen}
         title="永久删除学习空间？"
-        description="此操作不可恢复，空间、专属 Agent、资料、考点与复习清单都会被永久删除。"
+        description="此操作不可恢复，空间内的资料、考点、计划、练习记录、抽背卡与画像都会被永久删除。"
         onClose={() => {
           if (!deleting) setDeleteOpen(false);
         }}

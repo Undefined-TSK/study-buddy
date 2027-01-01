@@ -95,7 +95,6 @@ export function FlashcardsPanel({ spaceId }: FlashcardsPanelProps) {
     >
       <div className="section-heading">
         <div>
-          <span className="eyebrow">REVIEW CARDS</span>
           <h2 id="flashcards-title">互动抽背卡</h2>
           <p>从考点一键生成正反面卡片；自评只调整复习间隔，不改动掌握度。</p>
         </div>
@@ -144,7 +143,7 @@ export function FlashcardsPanel({ spaceId }: FlashcardsPanelProps) {
       ) : (
         <>
           <p className="field-hint">
-            今日待复习 <strong>{data.dueTotal}</strong> 张 · 卡片总数{" "}
+            今日待复习 <strong>{data.dueTotal}</strong> 张，卡片总数{" "}
             <strong>{data.total}</strong> 张
           </p>
           {current ? (

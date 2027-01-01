@@ -15,6 +15,7 @@ vi.mock("../api", () => ({
     renameDocument: vi.fn(),
     deleteDocument: vi.fn(),
     reparseDocument: vi.fn(),
+    getDocumentIngestion: vi.fn(),
     getTopics: vi.fn(),
     analyzeTopics: vi.fn(),
     getTasks: vi.fn(),

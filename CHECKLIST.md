@@ -57,9 +57,10 @@
 - [x] 六面板：资料 / 考点 / 计划 / 练习 / 抽背卡 / 画像，`role="tablist"` + `aria-selected`
 - [x] 练习面板（`PracticePanel.tsx`）：考点选择、掌握度概览、05 讲透、06 1v1 讲题、07 分步验算、08 错题本（状态筛选 + 重练答对/答错）、09 生成/提交模拟卷
 - [x] 抽背卡面板（`FlashcardsPanel.tsx`）：生成抽背卡、正面/显示答案、记得/忘记自评、待复习与总数统计、空态与错误重试
-- [x] 资料列表显示解析状态徽标、页数、切片段数、待复核页数、失败原因
+- [x] 资料列表统一显示「待复核」状态、页数、入库段数、未纳入检索页数与失败原因（`partial_ready` 与 `needs_review` 同一状态口径）
 - [x] 解析中自动轮询刷新（2.5s），完成后停止
-- [x] 上传、重命名、删除、重解析、查看原文、查看审阅图
+- [x] 上传、重命名、删除、重解析、查看原文、查看待复核页
+- [x] 待复核页查看器（`ReviewPagesDialog.tsx`）：按 `GET /api/documents/{id}/ingestion` 的真实风险页逐页翻页，显示文档页码、页状态与隔离原因，支持上一页/下一页与键盘左右键；不修改解析结果；2027-01-01 真实浏览器实测三份资料（19/23/25 张）全部加载成功、无 404、无控制台报错
 - [x] 考点列表：权重条、页码出处、原文摘录、来源标记（本地/模型）
 - [x] 计划面板：天数 + 开始日期生成、按日分组、点击勾选完成
 - [x] 画像表单：考试日期、每日分钟、基础自评、薄弱考点多选、备注
@@ -113,7 +114,7 @@
 
 ## 7 测试
 
-- [x] `pytest` 72 项全部通过（2027-01-01 Windows 11 + Python 3.12 复跑；新增 `test_practice.py` 10 项覆盖 05–10、空间隔离与复核回归）
+- [x] `pytest` 73 项全部通过（2027-01-01 Windows 11 + Python 3.12 复跑；含 `test_practice.py` 10 项覆盖 05–10、空间隔离与复核回归，以及风险页详情接口回归）
 - [x] 导入健康检查 2 项：模块导入、类体注解不得被同名方法遮蔽（正反向验证，移除修复后能抓到 5 处）
 - [x] 契约测试 3 项（快照、路由、类型漂移）
 - [x] 迁移测试 3 项（顺序幂等、篡改拦截、老库升级）
@@ -125,9 +126,9 @@
 - [x] 视觉解析 7 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错）
 - [x] lint 基线钉在 `backend/pyproject.toml`：`ruff check app tests` 全绿（E/F/I/UP/B/SIM/RUF，豁免 B008 与迁移文件 E501）
 - [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；本轮复跑 7/7 全绿（退出码 0，契约无漂移）
-- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 85 个文件 0 命中
-- [x] 前端组件测试 28 例 / 9 文件（`vitest` + jsdom + `@testing-library/react`）：六面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验、练习闭环（讲透/讲题/验算/错题重练/模拟卷/切换考点收口会话）与抽背卡自评；重复文案用 `within` 按行收窄（2027-01-01 本机 `npm run test` 全绿）
-- [x] Playwright E2E 4 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
+- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 86 个文件 0 命中
+- [x] 前端组件测试 31 例 / 9 文件（`vitest` + jsdom + `@testing-library/react`）：六面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验、待复核页查看器（翻页/键盘/失败重试/空态）、练习闭环（讲透/讲题/验算/错题重练/模拟卷/切换考点收口会话）与抽背卡自评；重复文案用 `within` 按行收窄（2027-01-01 本机 `npm run test` 全绿）
+- [x] Playwright E2E 4 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`；2027-01-01 本轮复跑 4 passed）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
 - [ ] 新增「练习」「抽背卡」两个标签的浏览器/Playwright 实测：**未做**，目前仅组件测试覆盖
 
 ## 8 部署
@@ -189,7 +190,7 @@
 - [ ] 步骤 7 后半：视觉模型实测（无端点，标记未验证）
 - [ ] 步骤 8：深浅色模式、间距刻度统一、动效与无障碍打磨
 - [x] 文档版本统一到 0.6 并补日期（2027-01-01）：`AGENTS.md` / `PRD.md` / `CHECKLIST.md` / `README.md`
-- [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，`origin/main` 已同步（当前 HEAD `a874f0f`）；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
+- [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，当时 `origin/main` 同步到 `a874f0f`；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
 - [x] 后端技术债 6 项（WAL/busy_timeout、500 堆栈日志、`requires-python` 收窄到 3.12、工具空间隔离与真实嵌入接口、删死代码 `create_schema`、`APP_VERSION=0.6.0`）已推送 `7b373d1`；远端 CI run [53124544559](https://github.com/Undefined-TSK/study-buddy/actions/runs/53124544559) 的 `quality-gate` 与 `image` 两个 job 均 success
 - [x] 审查与后端快检遗留 4 项已处理：500 响应 `details` 去掉异常类名（只留通用文案 + 日志）、`tools.py` 缺嵌入/向量库由 500 改 503 `RETRIEVAL_NOT_CONFIGURED`（含错误码表与测试）、`backend/pyproject.toml` 版本 `0.1.0 → 0.6.0`、清理过期预览产物 `backend/storage/runtime/preview.pid` 与 `backend/storage/logs/preview.log`（删除前确认 PID 38492/31724/40228 均已退出、5173/8000/8010 无监听）已推送 `c5e6cf2`；本机质量门七步全绿（后端 62 项、前端 18 项测试通过），远端 CI run [53126837703](https://github.com/Undefined-TSK/study-buddy/actions/runs/53126837703) 的 `quality-gate` 与 `image` 两个 job 均 success
 - [x] 发布口径改为单色滚动重启并实测（2027-01-01）：`scripts/release.sh` 重写为「停旧 → 起新 → 响应体健康门 → 切流 → 记录」，`scripts/rollback.sh` 重写为按发布记录取上一版并逐步记时；`AGENTS.md` / `PRD.md` / `README.md` 同步去掉「蓝绿并行/零停机」，写清 Qdrant 本地模式文件锁与 SQLite 单写者为什么不能并行
@@ -202,10 +203,10 @@
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
-- [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `79a26f3`；旧文里记的 `4537d17` 在库中不存在，已纠正。回填本行提交号的那次提交只改这一行，`git log -1` 看到的是它）
+- [x] 仓库克隆到 `D:\study-buddy`（`main`，克隆时提交 `79a26f3`，当前 HEAD `dc56ed1` 加本轮未提交验收修复；旧文里记的 `4537d17` 在库中不存在，已纠正）
 - [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
-- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，05–10 落地后）七步全绿：`ruff` / `tsc --noEmit` / 后端 72 项 / 前端 28 项（9 个测试文件）/ `vite build` / 安全扫描 85 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 31 路径 / 60 类型无漂移）
+- [x] `python scripts/quality_gate.py` 在本机最近一次复跑（2027-01-01，验收修复后）七步全绿：`ruff` / `tsc --noEmit` / 后端 73 项 / 前端 31 项（9 个测试文件）/ `vite build` / 安全扫描 86 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约 31 路径 / 61 类型无漂移）
 - [x] `python scripts/quality_gate.py` 在提交 `c5e6cf2` 上七步全绿：后端 62 项、前端 20 项测试通过，安全扫描 72 个文件命中 0 项，契约无漂移
 - [x] `python scripts/quality_gate.py` 在发布链路复跑这一轮（2027-01-01，`1b31bd3` + 本轮脚本收口）七步全绿：`ruff` / `tsc --noEmit` / 后端 62 项 / 前端 20 项（7 个测试文件）/ `vite build`（282.24 kB js，gzip 85.56 kB）/ 安全扫描 72 个文件命中 0 项 / 产物与契约校验通过（2 个 assets，契约无漂移）
 - [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 62 项通过

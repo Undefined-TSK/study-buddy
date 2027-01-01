@@ -35,6 +35,14 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const totalDocuments = spaces.reduce((total, space) => total + space.document_count, 0);
+  const summary = loading
+    ? "正在加载空间…"
+    : error
+      ? "空间列表暂不可用"
+      : spaces.length === 0
+        ? "还没有空间，新建后开始整理资料。"
+        : `共 ${spaces.length} 个空间，${totalDocuments} 份资料`;
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -75,7 +83,7 @@ export function AppShell({
           <div className="brand-mark" aria-hidden="true"><BookOpen size={23} /></div>
           <div className="brand-copy">
             <strong>AI 学习空间</strong>
-            <span>UNIVERSITY WORKSPACE</span>
+            <span>课程资料与复习</span>
           </div>
           <button
             type="button"
@@ -146,10 +154,8 @@ export function AppShell({
           )}
         </nav>
 
-        <div className="sidebar-note">
-          <span className="sidebar-note__line" aria-hidden="true" />
-          <p>每个空间，一位专属 Agent。</p>
-          <span>资料仅归属当前空间</span>
+        <div className="sidebar-summary" aria-live="polite">
+          {summary}
         </div>
       </aside>
 

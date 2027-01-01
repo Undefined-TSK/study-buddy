@@ -3,6 +3,7 @@ import type {
   Document,
   ErrorRecord,
   Flashcard,
+  IngestionReport,
   Space,
   SpaceProfile,
   StudyTask,
@@ -142,6 +143,26 @@ export function makeFlashcard(overrides: Partial<Flashcard> = {}): Flashcard {
     lapses: 0,
     last_reviewed_at: null,
     created_at: TIMESTAMP,
+    ...overrides,
+  };
+}
+
+export function makeIngestionReport(
+  overrides: Partial<IngestionReport> = {},
+): IngestionReport {
+  return {
+    document_id: "doc-1",
+    status: "ready",
+    parser_name: "pymupdf-native-blocks",
+    parser_version: "1",
+    generated_at: TIMESTAMP,
+    page_count: 20,
+    status_counts: { ready_text: 20 },
+    risk_pages: [],
+    risk_page_details: [],
+    chunk_count: 3,
+    vector_count: 3,
+    warnings: [],
     ...overrides,
   };
 }

@@ -60,7 +60,7 @@ python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管
 
 | 层 | 位置 | 规模 | 覆盖 |
 |---|---|---|---|
-| 组件测试 | `frontend/src/__tests__/` | 9 文件 / 28 用例 | 六个面板的渲染、空态、错误重试；`useAsyncResource` 状态机；新建空间空名称自定义校验；练习闭环（讲透/讲题/验算/错题重练/模拟卷）与抽背卡自评 |
+| 组件测试 | `frontend/src/__tests__/` | 9 文件 / 31 用例 | 六个面板的渲染、空态、错误重试；`useAsyncResource` 状态机；新建空间空名称自定义校验；待复核页查看器（翻页/键盘/失败重试/空态）；练习闭环（讲透/讲题/验算/错题重练/模拟卷）与抽背卡自评 |
 | E2E | `frontend/e2e/` | 4 用例 | 建空间 → 上传 PDF → 解析到「已入库」；`?space=<id>` 直达 / 刷新 / 前进后退；坏 id 错误态；画像「基础自评」键盘焦点环 |
 
 组件测试已接进 `scripts/quality_gate.py` 第 4 步（`npm run test`），CI 会跑。
@@ -131,11 +131,11 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 
 ## 当前状态（截至 2027-01-01）
 
-最新一轮落地 05–10：后端新增迁移 `0004_practice_chain` 与 16 条练习/错题/抽背卡路由，前端新增「练习」「抽背卡」两个标签页。
-`python scripts/quality_gate.py` 七步全绿：后端 72 项测试、前端 28 项（9 个文件）、安全扫描 85 个文件 0 命中、契约 31 条路径 / 60 个类型无漂移。
-已推送 `origin/main`（提交 `985eb81`），远端 CI run [53136944277](https://github.com/Undefined-TSK/study-buddy/actions/runs/53136944277) 的 `quality-gate` 与 `image` 均 success。
+最新一轮验收修复（2027-01-01，尚未提交推送）：资料状态统一为「待复核」、新增「待复核页」查看器（按真实风险页翻页、显示页码/状态/隔离原因，支持键盘左右键）、修正 PDF 折角对比度，并清理无意义英文小标、重复信息与装饰，前端文案改用中文标点。
+`python scripts/quality_gate.py` 七步全绿：后端 73 项测试、前端 31 项（9 个文件）、安全扫描 86 个文件 0 命中、契约 31 条路径 / 61 个类型无漂移；Playwright E2E 4 条通过。
+再前一轮落地 05–10：后端新增迁移 `0004_practice_chain` 与 16 条练习/错题/抽背卡路由，前端新增「练习」「抽背卡」两个标签页，已推送 `origin/main`（提交 `985eb81`），远端 CI run [53136944277](https://github.com/Undefined-TSK/study-buddy/actions/runs/53136944277) 的 `quality-gate` 与 `image` 均 success。
 
-再前一轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
+更早一轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
 当时 `origin/main` 同步到 `79a26f3`。
 
 1. 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`，前端提交 `5ed8db5`）：带参数打开直达工作台、刷新不丢当前空间、

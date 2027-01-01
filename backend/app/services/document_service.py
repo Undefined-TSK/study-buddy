@@ -30,6 +30,7 @@ from app.schemas import (
     IngestionReport,
     Page,
     PaginationQuery,
+    RiskPageDetail,
 )
 from app.services.storage import document_file, manifest_path, parsed_dir
 
@@ -200,6 +201,20 @@ class DocumentService:
         manifest = self._load_manifest(document_id) or {}
         status_counts: dict[str, int] = manifest.get("status_counts") or {}
         generated_at = manifest.get("generated_at")
+        risk_pages = [int(page) for page in manifest.get("risk_pages", [])]
+        pages_by_number = {
+            int(page["page_number"]): page
+            for page in manifest.get("pages", [])
+            if isinstance(page, dict) and isinstance(page.get("page_number"), int)
+        }
+        risk_page_details: list[tuple[int, str, list[str]]] = []
+        for page_number in risk_pages:
+            page = pages_by_number.get(page_number, {})
+            status = page.get("status")
+            if status not in {"ready_text", "needs_ocr", "needs_advanced_parse", "blank"}:
+                status = "needs_advanced_parse"
+            reasons = [str(reason) for reason in page.get("reasons", []) or []]
+            risk_page_details.append((page_number, status, reasons))
         return IngestionReport(
             document_id=document.id,
             status=document.status,
@@ -208,7 +223,15 @@ class DocumentService:
             generated_at=generated_at,
             page_count=manifest.get("page_count", document.page_count),
             status_counts={str(key): int(value) for key, value in status_counts.items()},
-            risk_pages=[int(page) for page in manifest.get("risk_pages", [])],
+            risk_pages=risk_pages,
+            risk_page_details=[
+                RiskPageDetail(
+                    page_number=page_number,
+                    status=status,
+                    reasons=reasons,
+                )
+                for page_number, status, reasons in risk_page_details
+            ],
             chunk_count=manifest.get("chunk_count", document.chunk_count),
             vector_count=document.vector_count,
             warnings=[str(item) for item in manifest.get("warnings", [])],

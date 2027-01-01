@@ -1,3 +1,4 @@
+import json
 import logging
 from pathlib import Path
 from uuid import UUID
@@ -309,6 +310,46 @@ def test_duplicate_document_name_in_same_space_is_blocked(client: TestClient):
     assert error_code(response) == "DOCUMENT_NAME_TAKEN"
 
 
+def test_ingestion_report_exposes_risk_page_details(client: TestClient, tmp_path: Path):
+    space = create_space(client)
+    document = upload_pdf(client, space["id"])
+    manifest_dir = tmp_path / "storage" / "parsed" / document["id"]
+    manifest_dir.mkdir(parents=True)
+    manifest = {
+        "parser_name": "pymupdf-native-blocks",
+        "parser_version": 1,
+        "generated_at": "2027-01-01T08:00:00Z",
+        "page_count": 2,
+        "status_counts": {"ready_text": 1, "needs_advanced_parse": 1},
+        "risk_pages": [2],
+        "chunk_count": 1,
+        "pages": [
+            {"page_number": 1, "status": "ready_text", "reasons": []},
+            {
+                "page_number": 2,
+                "status": "needs_advanced_parse",
+                "reasons": ["bad_character_ratio_exceeded", "private_use_area"],
+            },
+        ],
+        "warnings": [],
+    }
+    (manifest_dir / "manifest.json").write_text(
+        json.dumps(manifest), encoding="utf-8"
+    )
+
+    report = client.get(f"/api/documents/{document['id']}/ingestion")
+    assert report.status_code == 200
+    body = report.json()
+    assert body["risk_pages"] == [2]
+    assert body["risk_page_details"] == [
+        {
+            "page_number": 2,
+            "status": "needs_advanced_parse",
+            "reasons": ["bad_character_ratio_exceeded", "private_use_area"],
+        }
+    ]
+
+
 def test_document_rename_content_reparse_and_delete(
     client: TestClient, tmp_path: Path
 ):
@@ -338,6 +379,7 @@ def test_document_rename_content_reparse_and_delete(
     assert report.status_code == 200
     assert report.json()["status"] == "stored"
     assert report.json()["chunk_count"] == 0
+    assert report.json()["risk_page_details"] == []
 
     review = client.get(f"/api/documents/{document['id']}/review/1")
     assert review.status_code == 404

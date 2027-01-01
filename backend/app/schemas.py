@@ -110,6 +110,12 @@ class DocumentResponse(BaseModel):
     updated_at: UtcDatetime
 
 
+class RiskPageDetail(BaseModel):
+    page_number: int
+    status: PageStatus
+    reasons: list[str]
+
+
 class IngestionReport(BaseModel):
     document_id: str
     status: DocumentStatus
@@ -119,6 +125,7 @@ class IngestionReport(BaseModel):
     page_count: int
     status_counts: dict[str, int]
     risk_pages: list[int]
+    risk_page_details: list[RiskPageDetail]
     chunk_count: int
     vector_count: int
     warnings: list[str]

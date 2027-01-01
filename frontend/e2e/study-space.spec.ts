@@ -25,9 +25,9 @@ test("建空间 → 上传 PDF → 解析到已入库", async ({ page }) => {
   const row = page.locator("li.document-row").filter({ hasText: "e2e-integral-" });
   await expect(row).toBeVisible();
   // stored → parsing → ready 由前端轮询推进，这里只看终态。
-  await expect(row.getByText("已入库")).toBeVisible({ timeout: 120_000 });
-  await expect(row.getByText(/^\d+ 页$/)).toBeVisible();
-  await expect(row.getByText(/^\d+ 段$/)).toBeVisible();
+  await expect(row.getByText("已入库", { exact: true })).toBeVisible({ timeout: 120_000 });
+  await expect(row.getByText(/^共 \d+ 页$/)).toBeVisible();
+  await expect(row.getByText(/^已入库 \d+ 段$/)).toBeVisible();
   await expect(page.getByRole("heading", { name: /PDF 资料/ })).toContainText("1");
 });
 

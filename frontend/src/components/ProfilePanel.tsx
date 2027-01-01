@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
-import { AlertCircle, LoaderCircle, RefreshCw, Save, UserRound } from "lucide-react";
+import { AlertCircle, LoaderCircle, RefreshCw, Save } from "lucide-react";
 import { api, getErrorMessage } from "../api";
 import type { SelfLevel, SpaceProfile, Topic } from "../types";
 import { useAsyncResource } from "../useAsyncResource";
@@ -115,14 +115,9 @@ export function ProfilePanel({ spaceId }: ProfilePanelProps) {
     <section className="panel-section" aria-labelledby="profile-title">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">SPACE PROFILE</span>
           <h2 id="profile-title">空间画像</h2>
           <p>这些信息只属于当前空间，用于排复习优先级，不会跨空间读取。</p>
         </div>
-        <span className="profile-badge">
-          <UserRound size={16} aria-hidden="true" />
-          仅本空间可见
-        </span>
       </div>
 
       <form className="profile-form" onSubmit={handleSave}>

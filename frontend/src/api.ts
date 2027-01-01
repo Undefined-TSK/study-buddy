@@ -13,6 +13,7 @@ import type {
   FlashcardList,
   FlashcardResponse,
   FlashcardReviewRequest,
+  IngestionReport,
   MasteryList,
   MockExamGenerateRequest,
   MockExamGenerateResponse,
@@ -176,6 +177,11 @@ export const api = {
     request<Document>(buildPath("/api/documents/{document_id}/reparse", { document_id: id }), {
       method: "POST",
     }),
+
+  getDocumentIngestion: (id: string) =>
+    request<IngestionReport>(
+      buildPath("/api/documents/{document_id}/ingestion", { document_id: id }),
+    ),
 
   getProfile: (spaceId: string) =>
     request<SpaceProfile>(buildPath("/api/spaces/{space_id}/profile", { space_id: spaceId })),

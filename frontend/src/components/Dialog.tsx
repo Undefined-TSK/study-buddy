@@ -11,6 +11,7 @@ interface DialogProps {
   children: ReactNode;
   closeDisabled?: boolean;
   danger?: boolean;
+  wide?: boolean;
 }
 
 export function Dialog({
@@ -21,6 +22,7 @@ export function Dialog({
   children,
   closeDisabled = false,
   danger = false,
+  wide = false,
 }: DialogProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -99,7 +101,7 @@ export function Dialog({
     >
       <div
         ref={panelRef}
-        className={`dialog-card${danger ? " dialog-card--danger" : ""}`}
+        className={`dialog-card${danger ? " dialog-card--danger" : ""}${wide ? " dialog-card--wide" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -108,7 +110,6 @@ export function Dialog({
       >
         <div className="dialog-heading">
           <div>
-            <span className="eyebrow">{danger ? "危险操作" : "学习空间"}</span>
             <h2 id={titleId}>{title}</h2>
             {description && <p id={descriptionId}>{description}</p>}
           </div>

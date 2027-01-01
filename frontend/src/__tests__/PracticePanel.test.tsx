@@ -66,7 +66,7 @@ describe("PracticePanel", () => {
     renderPanel();
 
     expect(await screen.findByText("75")).toBeTruthy();
-    expect(screen.getByText("已判 4 条 · 答对 3 条")).toBeTruthy();
+    expect(screen.getByText("已判 4 条，答对 3 条")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "讲透这个考点" }));
 

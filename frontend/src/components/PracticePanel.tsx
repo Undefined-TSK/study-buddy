@@ -413,9 +413,8 @@ export function PracticePanel({ spaceId }: PracticePanelProps) {
     >
       <div className="section-heading">
         <div>
-          <span className="eyebrow">PRACTICE LOOP</span>
           <h2 id="practice-title">练习与掌握度</h2>
-          <p>练习判错自动进错题本；错题与讲题结果共同更新考点掌握度，数据只属于当前空间。</p>
+          <p>练习判错自动进错题本；错题与讲题结果共同更新考点掌握度。</p>
         </div>
       </div>
 
@@ -472,7 +471,7 @@ export function PracticePanel({ spaceId }: PracticePanelProps) {
                     />
                   </div>
                   <span className="field-hint">
-                    已判 {item.practice_count} 条 · 答对 {item.correct_count} 条
+                    已判 {item.practice_count} 条，答对 {item.correct_count} 条
                   </span>
                 </li>
               ))}
@@ -861,7 +860,7 @@ export function PracticePanel({ spaceId }: PracticePanelProps) {
                     <li key={question.item_id} className="exam-question">
                       <div className="exam-question__head">
                         <strong>
-                          第 {index + 1} 题 · {question.topic_title}
+                          第 {index + 1} 题：{question.topic_title}
                         </strong>
                         <span className="status-chip status-chip--neutral">
                           出处：第 {question.page_refs.join("、")} 页
@@ -917,7 +916,7 @@ export function PracticePanel({ spaceId }: PracticePanelProps) {
                   }`}
                   role="status"
                 >
-                  得分 {examResult.total_score} 分 · 答对 {examResult.correct_count}/
+                  得分 {examResult.total_score} 分，答对 {examResult.correct_count}/
                   {examResult.total_count} 题
                 </p>
               ) : (

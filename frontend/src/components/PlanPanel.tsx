@@ -99,7 +99,6 @@ export function PlanPanel({ spaceId, topicCount }: PlanPanelProps) {
     <section className="panel-section" aria-labelledby="plan-title" aria-busy={loading || generating}>
       <div className="section-heading">
         <div>
-          <span className="eyebrow">DAILY PLAN</span>
           <h2 id="plan-title">
             每日复习清单
             {tasks.length > 0 && (
