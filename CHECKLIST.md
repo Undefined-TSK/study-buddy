@@ -140,22 +140,22 @@
 
 ## 9 剩余工作
 
-- [x] 前置已完成：工作区未提交的前端重构（`useAsyncResource` 抽取）已修到质量门六步全绿并分三个提交入库
+- [x] 前置已完成：工作区未提交的前端重构（`useAsyncResource` 抽取）已修到质量门全绿（当时六步，现为七步）并分三个提交入库
 - [x] 步骤 6：质量门、CI 模板、Dockerfile、compose、蓝绿与回滚脚本
 - [x] 推仓库并在远端真跑一次 CI
 - [x] 步骤 7 前半：包内 28 份 PDF 批量探针（本轮真跑，结论见第 5 节）
 - [ ] 步骤 7 后半：视觉模型实测（无端点，标记未验证）
 - [ ] 步骤 8：深浅色模式、间距刻度统一、动效与无障碍打磨
 - [x] 文档版本统一到 0.6 并补日期（2027-01-01）：`AGENTS.md` / `PRD.md` / `CHECKLIST.md` / `README.md`
-- [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`（HEAD），`origin/main` 已同步；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
+- [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，`origin/main` 已同步（当前 HEAD `a874f0f`）；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
 - [x] 后端技术债 6 项（WAL/busy_timeout、500 堆栈日志、`requires-python` 收窄到 3.12、工具空间隔离与真实嵌入接口、删死代码 `create_schema`、`APP_VERSION=0.6.0`）已推送 `7b373d1`；远端 CI run [53124544559](https://github.com/Undefined-TSK/study-buddy/actions/runs/53124544559) 的 `quality-gate` 与 `image` 两个 job 均 success
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
-- [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `81da615`；旧文里记的 `4537d17` 在库中不存在，已纠正。回填本行提交号的那次提交只改这一行，`git log -1` 看到的是它）
+- [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `a874f0f`；旧文里记的 `4537d17` 在库中不存在，已纠正。回填本行提交号的那次提交只改这一行，`git log -1` 看到的是它）
 - [x] 本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
-- [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿，当时 49 项测试通过；本轮复跑 `pytest` 为 53 项通过
+- [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 61 项通过
 - [x] 交接时未提交的前端重构已收尾：`frontend/src/useAsyncResource.ts` 已纳入 git，`api.ts` 与四个面板改动随前端提交入库，`tsc --noEmit` 0 报错
 - [x] `python scripts/start_preview.py` 起服务，`/api/health` 与 `/` 均返回 200
 - [x] 浏览器实测：空间列表、四面板切换正常，控制台无报错

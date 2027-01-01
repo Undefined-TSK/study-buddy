@@ -15,7 +15,7 @@
 
 ## 本地启动（Windows / macOS / Linux 同一套命令）
 
-需要 Python 3.12（CI 与本机实测版本；`backend/pyproject.toml` 声明 `>=3.11`）与 Node 20+
+需要 Python 3.12（CI 与本机实测版本；`backend/pyproject.toml` 声明 `>=3.12,<3.13`）与 Node 20+
 （CI 用 20，本机实测 24.18.1）。脚本统一是 Python，不依赖 bash。
 
 ```bash
@@ -23,7 +23,7 @@ python -m venv .venv
 .venv\Scripts\activate            # Windows PowerShell；macOS/Linux 用 source .venv/bin/activate
 pip install -e "backend[dev]" -i https://mirrors.aliyun.com/pypi/simple/   # 国内直连 PyPI 会超时
 npm ci --prefix frontend          # 前端依赖
-python scripts/quality_gate.py    # lint → 类型 → 测试 → 构建 → 安全扫描 → 契约，全绿再动代码
+python scripts/quality_gate.py    # 七步：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约，全绿再动代码
 python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管 frontend/dist）
 ```
 
@@ -123,24 +123,24 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 
 ## 当前边界
 
-实现课程 01–04（资料入库、考点归纳、每日清单、空间画像）；05–14 属下一轮。
+实现课程 01–04（资料入库、考点归纳、每日清单、空间画像）；05–13 属下一轮（逐项口径见 `PRD.md` 6.1 / 6.2），14 助教检查是线下服务，不进入本应用。
 视觉模型通道已实现，但未配置 `LLM_BASE_URL`/`LLM_API_KEY`，风险页仍隔离。
 
 ## 当前状态（截至 2027-01-01）
 
 本轮（文档版本 0.6）两项改动均已实测并已提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，
-`origin/main` 已同步（HEAD `5ed8db5`）。
+`origin/main` 已同步（HEAD `a874f0f`）。
 
 1. 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`，前端提交 `5ed8db5`）：带参数打开直达工作台、刷新不丢当前空间、
    后退回欢迎页再前进回到原空间、坏 id 显示「找不到这个学习空间」并只能返回列表——四种行为均在浏览器实测通过。
    用查询参数而不用路径，是因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`。
-2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留，后端提交 `e8d0fb4`）：`pytest` 53 项全部通过，
+2. 工具注册表 `backend/app/llm/tools.py` 恢复（PRD D-21 保留，后端提交 `e8d0fb4`）：`pytest` 61 项全部通过，
    但**仍无生产调用方**，尚未进入任何真实请求链路。
 3. 前端测试收尾（提交 `0e8ac09`）：组件测试 6 文件 18 用例、Playwright E2E 3 条，本机全部通过；
    `python scripts/quality_gate.py` 七步全绿（7/7，新增第 4 步前端单测）。E2E 实测一份单页 PDF
    从上传到「已入库」约 6 秒，跑在独立临时库上，不碰本地真实数据。
 
 之前那组前端重构（`useAsyncResource` 抽取）已在前一轮修到 `tsc --noEmit` 与 `vite build` 通过并提交，
-`python scripts/quality_gate.py` 六步全绿（6/6）；上一轮代码审查的 5 条（预发默认值按环境区分、
+`python scripts/quality_gate.py` 七步全绿（7/7）；上一轮代码审查的 5 条（预发默认值按环境区分、
 数据卷改名说明、CI 补 compose 配置校验、`app/llm/__init__.py` docstring、`start_preview.py` 监听收窄）
 也已收口。下一步按 `CHECKLIST.md` 第 9 节继续。

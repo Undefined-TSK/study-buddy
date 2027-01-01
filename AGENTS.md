@@ -32,8 +32,8 @@
 10. **关键产出换隔离上下文复核。** 用子代理或独立测试复核，不让写它的上下文自我确认；
     结论靠事实与测试，不接受「我觉得可以」。
 11. **本地绿 ≠ CI 绿。** 每轮改完跑 `python scripts/quality_gate.py`，推送后必须看远端 CI 结果。
-12. **不要擅自扩大范围。** `PRD.md` 第 6 节标「未实现」的能力（05–14、多用户、公网部署）
-    不得顺手开工，要做先与用户确认。
+12. **不要擅自扩大范围。** `PRD.md` 第 6 节标「未实现」的能力（05–13、多用户、公网部署）
+    不得顺手开工，要做先与用户确认；第 14 项（助教检查）是线下人工服务，不进入本应用，不立项。
 
 ## 0.1 项目坐标
 
@@ -50,7 +50,7 @@
 | 测试 | `cd backend && python -m pytest -q` |
 | 构建 | `cd frontend && npm run build` |
 | 契约同步 | `python scripts/export_contract.py` → `npm run contract`（在 `frontend/` 下） |
-| 质量门（提交前唯一入口） | `python scripts/quality_gate.py`（lint → 类型 → 测试 → 构建 → 安全扫描 → 产物与契约） |
+| 质量门（提交前唯一入口） | `python scripts/quality_gate.py`（七步：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约） |
 | 容器化 | `docker compose -f deploy/compose.yml`（开发）；预发叠加 `-f deploy/compose.staging.yml`（`APP_ENV=staging APP_PORT=8081`）；生产蓝绿见 `deploy/compose.prod.yml` |
 | 发布 / 回滚 | `bash scripts/release.sh <tag>` / `bash scripts/rollback.sh`（仅 Linux 服务器） |
 
@@ -133,7 +133,7 @@ SQLite 单写者 + 启动即迁移，所以「带结构变更的发布」不许�
 ## 9 质量门（提交前必须全绿）
 
 唯一入口：`python scripts/quality_gate.py`，任一步失败立即阻断，不许跳步、不许只看最后一步。
-顺序：`ruff check app tests` → `tsc --noEmit` → `pytest` → `vite build` → `scripts/security_scan.py` → 产物与契约校验。
+顺序（七步）：`ruff check app tests` → `tsc --noEmit` → `pytest` → `npm run test`（前端组件测试） → `vite build` → `scripts/security_scan.py` → 产物与契约校验。
 CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一套更宽松的标准。
 资金与权限逻辑必须有集成或契约测试；只断言「非空」的测试不接受；
 禁止 Mock 冒充生产实现（测试可用注入边界，生产代码不得有假数据分支）；
@@ -166,7 +166,7 @@ git clone https://github.com/Undefined-TSK/study-buddy.git && cd study-buddy
 python -m venv .venv && .venv\Scripts\activate            # Windows；macOS/Linux 用 source .venv/bin/activate
 pip install -e "backend[dev]" -i https://mirrors.aliyun.com/pypi/simple/   # 依赖已锁 ==，dev 含 pytest/httpx/ruff
 npm ci --prefix frontend
-python scripts/quality_gate.py                            # 六步全绿即地基完好
+python scripts/quality_gate.py                            # 七步全绿即地基完好
 python scripts/start_preview.py                           # http://127.0.0.1:5173
 ```
 
@@ -178,14 +178,14 @@ python scripts/start_preview.py                           # http://127.0.0.1:517
   （`start_preview.py` 已默认设置；手动起 uvicorn 要自己设）。
 
 已实测两次：Python 3.12 干净克隆下质量门全绿；Windows 11 本机
-跑通「解析 3 页 → 3 条向量 → 9 条考点 → 21 条任务」，当前测试 53 项通过。
+跑通「解析 3 页 → 3 条向量 → 9 条考点 → 21 条任务」，当前测试 61 项通过。
 仓库不含 `.venv`、`storage/`、`frontend/dist`，也不含任何样本文档与数据库——
 新环境是空库，首次启动自动建表；首次上传 PDF 才会下载嵌入模型（走 `HF_ENDPOINT` 镜像）。
 
 > 动代码前先看 `CHECKLIST.md` 第 9、10 节：交接时那组未提交的前端重构已于前一轮收尾（`useAsyncResource` 已入库、
-> 质量门 6/6 全绿）；本轮又新增空间深链接（`useSpaceRoute.ts`）与工具注册表恢复（`app/llm/tools.py`），
-> 这两处改动已提交推送（后端 `e8d0fb4`、前端 `5ed8db5`，文档 `67c2940`，HEAD `5ed8db5`），
-> 测试 53 项通过，工具注册表仍无生产调用方。
+> 质量门 7/7 全绿）；本轮又新增空间深链接（`useSpaceRoute.ts`）与工具注册表恢复（`app/llm/tools.py`），
+> 这两处改动已提交推送（后端 `e8d0fb4`、前端 `5ed8db5`，文档 `67c2940`，HEAD `a874f0f`），
+> 测试 61 项通过，工具注册表仍无生产调用方。
 
 测试素材走 GitHub Release，不入仓库；本机没有 `gh`，用直链下载（Windows 自带 `curl.exe`）：
 
