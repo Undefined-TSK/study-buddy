@@ -246,7 +246,7 @@
 | 层 | 选择 | 不选的理由 |
 |---|---|---|
 | 前端 | React 19 + TS + Vite + 原生 CSS 令牌 + lucide-react | 不引入 UI 框架，避免体积与主题耦合 |
-| 前端测试 | vitest + jsdom + `@testing-library/react`（组件 18 例）；Playwright（E2E 3 条，`npm run test:e2e`） | 不引入 Jest：Vite 下要多维护一套 transform 配置；E2E 不复用 mock 后端，避免用假数据冒充链路 |
+| 前端测试 | vitest + jsdom + `@testing-library/react`（组件 20 例）；Playwright（E2E 4 条，`npm run test:e2e`） | 不引入 Jest：Vite 下要多维护一套 transform 配置；E2E 不复用 mock 后端，避免用假数据冒充链路 |
 | 后端 | FastAPI + Pydantic v2 | 类型即契约，可直接导出 OpenAPI |
 | ORM / 库 | SQLAlchemy 2.0 + SQLite（WAL、外键） | 单文件免服务，够用 |
 | 迁移 | 自研 append-only 迁移 | 只有 6 张业务表（另加 1 张 `schema_migrations` 登记表），Alembic 属额外依赖 |

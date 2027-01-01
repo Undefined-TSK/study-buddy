@@ -75,3 +75,29 @@ test("链接里的空间 id 不存在时显示错误态，只能返回空间列�
   await expect(page.getByRole("heading", { level: 1, name: "为一门课，留一张安静的书桌。" })).toBeVisible();
   await expect(page).not.toHaveURL(/space=/);
 });
+
+test("画像「基础自评」键盘 Tab 过去有可见焦点环，鼠标点选不加环", async ({ page, request }) => {
+  const created = await request.post("/api/spaces", { data: { name: "焦点检查空间" } });
+  const space = await created.json();
+
+  await page.goto(`/?space=${space.id}`);
+  await page.getByRole("tab", { name: "画像" }).click();
+
+  // 原生 radio 被 opacity:0 藏起来了，焦点环只能画在 label 上；这里用真键盘一路 Tab 过去。
+  const firstOption = page.locator(".level-option").first();
+  let reached = false;
+  for (let i = 0; i < 40 && !reached; i += 1) {
+    await page.keyboard.press("Tab");
+    reached = await page.evaluate(() => Boolean(document.activeElement?.closest(".level-option")));
+  }
+  expect(reached).toBe(true);
+
+  await expect(firstOption).toHaveCSS("outline-width", "3px");
+  await expect(firstOption).toHaveCSS("outline-style", "solid");
+  await expect(firstOption).not.toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
+
+  // 鼠标点选不该跟着出焦点环，否则焦点态就没法区分键盘和鼠标。
+  const secondOption = page.locator(".level-option").nth(1);
+  await secondOption.click();
+  await expect(secondOption).toHaveCSS("outline-style", "none");
+});

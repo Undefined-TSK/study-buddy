@@ -2034,6 +2034,13 @@ h3 {
   box-shadow: inset 3px 0 0 var(--accent-strong);
 }
 
+/* 原生 radio 被 opacity:0 隐藏，焦点环画在原处等于看不见，改画在 label 上；
+   只挂 :focus-visible，鼠标点选不出现焦点环。 */
+.level-option:has(input:focus-visible) {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+
 .weak-options {
   display: flex;
   flex-wrap: wrap;

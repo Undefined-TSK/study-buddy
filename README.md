@@ -60,8 +60,8 @@ python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管
 
 | 层 | 位置 | 规模 | 覆盖 |
 |---|---|---|---|
-| 组件测试 | `frontend/src/__tests__/` | 6 文件 / 18 用例 | 四个面板的渲染、空态、错误重试；`useAsyncResource` 状态机；新建空间空名称自定义校验 |
-| E2E | `frontend/e2e/` | 3 用例 | 建空间 → 上传 PDF → 解析到「已入库」；`?space=<id>` 直达 / 刷新 / 前进后退；坏 id 错误态 |
+| 组件测试 | `frontend/src/__tests__/` | 7 文件 / 20 用例 | 四个面板的渲染、空态、错误重试；`useAsyncResource` 状态机；新建空间空名称自定义校验 |
+| E2E | `frontend/e2e/` | 4 用例 | 建空间 → 上传 PDF → 解析到「已入库」；`?space=<id>` 直达 / 刷新 / 前进后退；坏 id 错误态；画像「基础自评」键盘焦点环 |
 
 组件测试已接进 `scripts/quality_gate.py` 第 4 步（`npm run test`），CI 会跑。
 
@@ -70,7 +70,7 @@ E2E 单独跑，不进质量门——它要起真实 uvicorn 并对真 PDF 解�
 ```bash
 cd frontend
 npx playwright install chromium   # 首次：装浏览器（本机已装可跳过）
-npm run test:e2e                  # 先 npm run build 出 dist，再起服务跑三条用例
+npm run test:e2e                  # 先 npm run build 出 dist，再起服务跑四条用例
 ```
 
 E2E 的环境隔离（写在 `frontend/playwright.config.ts`）：每次跑都新建临时 `STORAGE_DIR` + SQLite，
