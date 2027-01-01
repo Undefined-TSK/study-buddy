@@ -149,14 +149,21 @@ describe("DocumentsPanel", () => {
     ).toBeTruthy();
     expect(mockedApi.getDocumentIngestion).toHaveBeenCalledWith("doc-2");
     expect(screen.queryByText("文档第 1 页")).toBeNull();
-    expect(
-      screen
-        .getByRole("img", { name: "高数讲义 第 3 页待复核页图像" })
-        .getAttribute("src"),
-    ).toBe("/api/documents/doc-2/review/3");
+    const pageThreeImage = screen.getByRole("img", { name: "高数讲义 第 3 页待复核页图像" });
+    expect(pageThreeImage.getAttribute("src")).toBe("/api/documents/doc-2/review/3");
+    // 图片加载完成前由页面草图骨架占位，加载完成后骨架移除且图片不再隐藏。
+    expect(screen.getByText("正在加载页面图像…")).toBeTruthy();
+    expect(pageThreeImage.className).toBe("review-image--loading");
+    fireEvent.load(pageThreeImage);
+    await waitFor(() => expect(screen.queryByText("正在加载页面图像…")).toBeNull());
+    expect(pageThreeImage.className).toBe("");
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(await screen.findByText("文档第 7 页")).toBeTruthy();
+    // 翻页后新图片会重新进入加载态，骨架重新出现，避免页面高度跳变。
+    expect(await screen.findByText("正在加载页面图像…")).toBeTruthy();
+    fireEvent.load(screen.getByRole("img", { name: "高数讲义 第 7 页待复核页图像" }));
+    await waitFor(() => expect(screen.queryByText("正在加载页面图像…")).toBeNull());
     expect(
       (screen.getByRole("button", { name: "下一页" }) as HTMLButtonElement).disabled,
     ).toBe(true);

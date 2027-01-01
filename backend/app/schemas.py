@@ -59,6 +59,15 @@ class SpaceDeleteRequest(BaseModel):
     confirm_name: str
 
 
+class AgentNameRequest(BaseModel):
+    display_name: str = Field(min_length=1, max_length=60)
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def trim_display_name(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
 class DocumentNameRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 

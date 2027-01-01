@@ -115,6 +115,46 @@ def test_rename_preserves_agent_identity_and_rejects_taken_name(client: TestClie
     assert error_code(conflict) == "SPACE_NAME_TAKEN"
 
 
+def test_agent_rename_is_independent_and_survives_space_rename(client: TestClient):
+    space = create_space(client)
+    other = create_space(client, "大学物理")
+    original_agent = space["agent"]
+    assert original_agent["display_name"] == space["name"]
+
+    response = client.patch(
+        f"/api/spaces/{space['id']}/agent", json={"display_name": "  小高  "}
+    )
+    assert response.status_code == 200
+    renamed_agent = response.json()
+    assert renamed_agent["display_name"] == "小高"
+    assert renamed_agent["id"] == original_agent["id"]
+    assert renamed_agent["config"] == original_agent["config"]
+    assert renamed_agent["created_at"] == original_agent["created_at"]
+    assert client.get(f"/api/spaces/{space['id']}").json()["name"] == space["name"]
+    assert client.get(f"/api/spaces/{other['id']}").json()["agent"]["display_name"] == "大学物理"
+
+    space_renamed = client.patch(
+        f"/api/spaces/{space['id']}", json={"name": "线性代数"}
+    )
+    assert space_renamed.status_code == 200
+    body = space_renamed.json()
+    assert body["name"] == "线性代数"
+    assert body["agent"]["display_name"] == "小高"
+
+    missing = client.patch(
+        "/api/spaces/00000000-0000-4000-8000-000000000000/agent",
+        json={"display_name": "不存在的智能体"},
+    )
+    assert missing.status_code == 404
+    assert error_code(missing) == "SPACE_NOT_FOUND"
+
+    blank = client.patch(
+        f"/api/spaces/{space['id']}/agent", json={"display_name": "   "}
+    )
+    assert blank.status_code == 422
+    assert error_code(blank) == "VALIDATION_ERROR"
+
+
 def test_delete_rejects_incorrect_confirmation(client: TestClient):
     space = create_space(client)
     response = client.request(

@@ -9,6 +9,7 @@ import {
   Menu,
   Plus,
   RefreshCw,
+  Settings,
   X,
 } from "lucide-react";
 import type { Space } from "../types";
@@ -20,6 +21,7 @@ interface AppShellProps {
   selectedSpaceId: string | null;
   onSelect: (id: string) => void;
   onCreate: () => void;
+  onOpenSettings: () => void;
   onRetry: () => void;
   children: ReactNode;
 }
@@ -31,6 +33,7 @@ export function AppShell({
   selectedSpaceId,
   onSelect,
   onCreate,
+  onOpenSettings,
   onRetry,
   children,
 }: AppShellProps) {
@@ -153,6 +156,18 @@ export function AppShell({
             </ul>
           )}
         </nav>
+
+        <button
+          type="button"
+          className="sidebar-settings"
+          onClick={() => {
+            setDrawerOpen(false);
+            onOpenSettings();
+          }}
+        >
+          <Settings size={17} aria-hidden="true" />
+          设置
+        </button>
 
         <div className="sidebar-summary" aria-live="polite">
           {summary}

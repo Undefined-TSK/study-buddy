@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { makeSpace } from "../test/fixtures";
@@ -9,6 +9,7 @@ vi.mock("../api", () => ({
     getSpace: vi.fn(),
     createSpace: vi.fn(),
     renameSpace: vi.fn(),
+    renameAgent: vi.fn(),
     deleteSpace: vi.fn(),
     getDocuments: vi.fn(),
     uploadDocument: vi.fn(),
@@ -46,6 +47,9 @@ describe("App 新建空间校验", () => {
   beforeEach(() => {
     // useSpaceRoute 以 URL 为唯一来源，用例之间要把查询参数清掉。
     window.history.replaceState(null, "", "/");
+    window.localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    delete document.documentElement.dataset.motion;
     mockedApi.getSpaces.mockResolvedValue(emptyPage);
     mockedApi.getTopics.mockResolvedValue(emptyPage);
     mockedApi.getDocuments.mockResolvedValue({ ...emptyPage, limit: 50 });
@@ -75,7 +79,79 @@ describe("App 新建空间校验", () => {
     fireEvent.click(screen.getByRole("button", { name: "创建空间" }));
 
     await waitFor(() => expect(mockedApi.createSpace).toHaveBeenCalledWith("线性代数"));
-    expect(await screen.findByRole("heading", { name: "线性代数" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "线性代数" })).toBeTruthy();
     expect(window.location.search).toBe("?space=space-9");
+  });
+});
+
+describe("空间工作台智能体与设置", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/?space=space-1");
+    window.localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    delete document.documentElement.dataset.motion;
+    const space = makeSpace({
+      id: "space-1",
+      name: "高等数学 A",
+      agent: {
+        ...makeSpace().agent,
+        display_name: "高等数学 A",
+      },
+    });
+    mockedApi.getSpaces.mockResolvedValue({ ...emptyPage, total: 1, items: [space] });
+    mockedApi.getSpace.mockResolvedValue(space);
+    mockedApi.getTopics.mockResolvedValue(emptyPage);
+    mockedApi.getDocuments.mockResolvedValue({ ...emptyPage, limit: 50 });
+  });
+
+  it("智能体默认与空间同名，可单独改名且卡片不再显示下一步标签", async () => {
+    render(<App />);
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "高等数学 A" }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/下一步：/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "修改智能体名称" }));
+    const input = (await screen.findByLabelText("智能体名称")) as HTMLInputElement;
+    expect(input.value).toBe("高等数学 A");
+
+    mockedApi.renameAgent.mockResolvedValue({
+      ...makeSpace().agent,
+      display_name: "高数小搭子",
+    });
+    fireEvent.change(input, { target: { value: " 高数小搭子 " } });
+    fireEvent.click(screen.getByRole("button", { name: "保存名称" }));
+
+    await waitFor(() =>
+      expect(mockedApi.renameAgent).toHaveBeenCalledWith("space-1", "高数小搭子"),
+    );
+    expect(await screen.findByRole("heading", { level: 2, name: "高数小搭子" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "高等数学 A" })).toBeTruthy();
+  });
+
+  it("设置支持切换主题与减少动效，并写入 localStorage 持久化", async () => {
+    window.history.replaceState(null, "", "/");
+    mockedApi.getSpaces.mockResolvedValue(emptyPage);
+    const { unmount } = render(<App />);
+    expect(await screen.findByText("还没有学习空间")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "设置" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("radio", { name: /深色/ }));
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
+    fireEvent.click(within(dialog).getByRole("radio", { name: /^减少动效/ }));
+    await waitFor(() => expect(document.documentElement.dataset.motion).toBe("reduced"));
+
+    expect(JSON.parse(window.localStorage.getItem("study-buddy:appearance") ?? "{}")).toEqual({
+      theme: "dark",
+      motion: "reduced",
+    });
+
+    unmount();
+    delete document.documentElement.dataset.theme;
+    delete document.documentElement.dataset.motion;
+    render(<App />);
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
+    expect(document.documentElement.dataset.motion).toBe("reduced");
   });
 });

@@ -1,6 +1,10 @@
 // 由 scripts/generate-contract.mjs 依据 contracts/openapi.json 生成，请勿手改。
 // 重新生成：npm run contract
 
+export type AgentNameRequest = {
+  display_name: string;
+};
+
 export type AgentResponse = {
   config: Record<string, unknown>;
   created_at: string;
@@ -478,6 +482,7 @@ export const apiRoutes = [
   "/api/health",
   "/api/spaces",
   "/api/spaces/{space_id}",
+  "/api/spaces/{space_id}/agent",
   "/api/spaces/{space_id}/documents",
   "/api/spaces/{space_id}/errors",
   "/api/spaces/{space_id}/errors/{error_id}/retry",

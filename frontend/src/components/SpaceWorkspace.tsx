@@ -76,6 +76,11 @@ export function SpaceWorkspace({
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
 
+  const [agentRenameOpen, setAgentRenameOpen] = useState(false);
+  const [agentName, setAgentName] = useState("");
+  const [agentRenaming, setAgentRenaming] = useState(false);
+  const [agentRenameError, setAgentRenameError] = useState<string | null>(null);
+
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmName, setConfirmName] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -156,6 +161,26 @@ export function SpaceWorkspace({
     }
   };
 
+  const handleRenameAgent = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const displayName = agentName.trim();
+    if (!space || !displayName || agentRenaming) return;
+    setAgentRenaming(true);
+    setAgentRenameError(null);
+    try {
+      const updatedAgent = await api.renameAgent(space.id, displayName);
+      commitSpace({ ...space, agent: updatedAgent });
+      setAgentRenameOpen(false);
+      notify("智能体名称已更新");
+    } catch (error) {
+      const message = getErrorMessage(error);
+      setAgentRenameError(message);
+      notify(message, "error");
+    } finally {
+      setAgentRenaming(false);
+    }
+  };
+
   const handleDeleteSpace = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!space || confirmName !== space.name || deleting) return;
@@ -208,21 +233,12 @@ export function SpaceWorkspace({
     );
   }
 
-  const nextStep =
+  const guidance =
     space.document_count === 0
-      ? {
-          tab: "下一步：上传资料",
-          guidance: "先上传课程 PDF，解析完成后就能归纳考点、排复习计划。",
-        }
+      ? "先上传课程 PDF，解析完成后就能归纳考点、排复习计划。"
       : topicCount === 0
-        ? {
-            tab: "下一步：分析考点",
-            guidance: `已有 ${space.document_count} 份资料，去「考点」页归纳可复习的学习单元。`,
-          }
-        : {
-            tab: "当前进度",
-            guidance: `已有 ${topicCount} 个考点，可以生成每日复习计划，或去「练习」巩固掌握度。`,
-          };
+        ? `已有 ${space.document_count} 份资料，去「考点」页归纳可复习的学习单元。`
+        : `已有 ${topicCount} 个考点，可以生成每日复习计划，或去「练习」巩固掌握度。`;
 
   return (
     <div className="workspace">
@@ -260,13 +276,27 @@ export function SpaceWorkspace({
       </header>
 
       <section className="agent-card" aria-labelledby="agent-title">
-        <div className="agent-card__tab">{nextStep.tab}</div>
         <div className="agent-card__icon" aria-hidden="true">
           <Bot size={31} strokeWidth={1.6} />
         </div>
         <div className="agent-card__content">
-          <h2 id="agent-title">学习助手</h2>
-          <p className="agent-card__guidance">{nextStep.guidance}</p>
+          <div className="agent-card__heading">
+            <h2 id="agent-title">{space.agent.display_name}</h2>
+            <button
+              type="button"
+              className="icon-button agent-card__rename"
+              aria-label="修改智能体名称"
+              title="修改智能体名称"
+              onClick={() => {
+                setAgentName(space.agent.display_name);
+                setAgentRenameError(null);
+                setAgentRenameOpen(true);
+              }}
+            >
+              <PencilLine size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <p className="agent-card__guidance">{guidance}</p>
         </div>
         <div className="agent-card__stats">
           <div className="agent-card__stat">
@@ -328,7 +358,7 @@ export function SpaceWorkspace({
       <Dialog
         open={renameOpen}
         title="重命名学习空间"
-        description="新名称会同步显示在空间列表与当前工作台。"
+        description="新名称会同步显示在空间列表与当前工作台；智能体未单独改名时也会跟随更新。"
         onClose={() => {
           if (!renaming) setRenameOpen(false);
         }}
@@ -369,6 +399,56 @@ export function SpaceWorkspace({
             >
               {renaming && <LoaderCircle className="spin" size={17} aria-hidden="true" />}
               {renaming ? "正在保存…" : "保存名称"}
+            </button>
+          </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={agentRenameOpen}
+        title="修改智能体名称"
+        description="只改变这个空间专属智能体的显示名称，不修改空间名称与已有数据。"
+        onClose={() => {
+          if (!agentRenaming) setAgentRenameOpen(false);
+        }}
+        closeDisabled={agentRenaming}
+      >
+        <form onSubmit={handleRenameAgent}>
+          <div className="form-field">
+            <label htmlFor="rename-agent-name">智能体名称</label>
+            <input
+              id="rename-agent-name"
+              data-autofocus
+              value={agentName}
+              onChange={(event) => setAgentName(event.target.value)}
+              maxLength={60}
+              required
+              disabled={agentRenaming}
+              autoComplete="off"
+            />
+            <span className="field-hint">默认与空间同名，也可以单独起一个更好记的名字。</span>
+          </div>
+          {agentRenameError && (
+            <p className="form-message form-message--error" role="alert">
+              {agentRenameError}
+            </p>
+          )}
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={() => setAgentRenameOpen(false)}
+              disabled={agentRenaming}
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              className="button button--primary"
+              disabled={agentRenaming || !agentName.trim()}
+            >
+              {agentRenaming && <LoaderCircle className="spin" size={17} aria-hidden="true" />}
+              {agentRenaming ? "正在保存…" : "保存名称"}
             </button>
           </div>
         </form>

@@ -28,6 +28,8 @@ test("建空间 → 上传 PDF → 解析到已入库", async ({ page }) => {
   await expect(row.getByText("已入库", { exact: true })).toBeVisible({ timeout: 120_000 });
   await expect(row.getByText(/^共 \d+ 页$/)).toBeVisible();
   await expect(row.getByText(/^已入库 \d+ 段$/)).toBeVisible();
+  await expect(row.locator(".document-icon__page")).toBeVisible();
+  await expect(row.locator(".document-icon__fold")).toBeVisible();
   await expect(page.getByRole("heading", { name: /PDF 资料/ })).toContainText("1");
 });
 
@@ -100,4 +102,44 @@ test("画像「基础自评」键盘 Tab 过去有可见焦点环，鼠标点选
   const secondOption = page.locator(".level-option").nth(1);
   await secondOption.click();
   await expect(secondOption).toHaveCSS("outline-style", "none");
+});
+
+test("智能体默认与空间同名可单独改名，深色与减少动效设置在刷新后保持", async ({ page, request }) => {
+  const created = await request.post("/api/spaces", { data: { name: "E2E 外观空间" } });
+  const space = await created.json();
+
+  await page.goto(`/?space=${space.id}`);
+  await expect(page.getByRole("heading", { level: 2, name: "E2E 外观空间" })).toBeVisible();
+  await expect(page.getByText(/下一步：/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "修改智能体名称" }).click();
+  await page.getByRole("textbox", { name: "智能体名称" }).fill("E2E 小助教");
+  await page.getByRole("button", { name: "保存名称" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "E2E 小助教" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "E2E 外观空间" })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 2, name: "E2E 小助教" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "E2E 外观空间" })).toBeVisible();
+
+  await page.getByRole("button", { name: "设置" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "设置" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "system");
+
+  await dialog.locator(".settings-option").filter({ has: page.locator('input[value="dark"]') }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await dialog.locator(".settings-option").filter({ has: page.locator('input[value="reduced"]') }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await dialog.getByRole("button", { name: "完成" }).click();
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
+  await page.getByRole("button", { name: "设置" }).click();
+  const reopened = page.getByRole("dialog");
+  await expect(reopened.locator('input[value="dark"]')).toBeChecked();
+  await expect(reopened.locator('input[value="reduced"]')).toBeChecked();
+  await reopened.getByRole("button", { name: "完成" }).click();
 });

@@ -1,5 +1,6 @@
 import { apiRoutes } from "./contract.generated";
 import type {
+  Agent,
   Document,
   DocumentList,
   ErrorRecordList,
@@ -133,6 +134,12 @@ export const api = {
     request<Space>(buildPath("/api/spaces/{space_id}", { space_id: id }), {
       method: "PATCH",
       body: JSON.stringify({ name }),
+    }),
+
+  renameAgent: (spaceId: string, displayName: string) =>
+    request<Agent>(buildPath("/api/spaces/{space_id}/agent", { space_id: spaceId }), {
+      method: "PATCH",
+      body: JSON.stringify({ display_name: displayName }),
     }),
 
   deleteSpace: (id: string, confirmName: string) =>

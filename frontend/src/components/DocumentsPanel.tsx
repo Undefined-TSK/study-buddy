@@ -3,7 +3,6 @@ import type { ChangeEvent, FormEvent } from "react";
 import {
   AlertCircle,
   ExternalLink,
-  FileText,
   FileUp,
   Image as ImageIcon,
   LoaderCircle,
@@ -272,7 +271,16 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
             return (
               <li className="document-row" key={document.id}>
                 <div className="document-icon" aria-hidden="true">
-                  <FileText size={24} />
+                  <svg className="document-icon__graphic" viewBox="0 0 52 64" focusable="false">
+                    <path
+                      className="document-icon__page"
+                      d="M9 4h22l16 16v34a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V9a5 5 0 0 1 5-5Z"
+                    />
+                    <path
+                      className="document-icon__fold"
+                      d="M35 4h7a5 5 0 0 1 5 5v7L35 4Z"
+                    />
+                  </svg>
                   <span>PDF</span>
                 </div>
                 <div className="document-info">

@@ -48,10 +48,18 @@ class SpaceService:
         space = self.get(space_id)
         if self.spaces.exists_name(name, exclude_id=space_id):
             raise SpaceNameTaken()
+        # 智能体若尚未单独改名（仍与旧空间名一致），跟随空间改名；已自定义的名称保持不变。
+        if space.agent.display_name == space.name:
+            space.agent.display_name = name
         space.name = name
-        space.agent.display_name = name
         self._commit_unique(name)
         return self.get(space_id)
+
+    def rename_agent(self, space_id: str, display_name: str) -> Agent:
+        space = self.get(space_id)
+        space.agent.display_name = display_name
+        self.session.commit()
+        return space.agent
 
     def delete(self, space_id: str, confirm_name: str) -> None:
         space = self.get(space_id)

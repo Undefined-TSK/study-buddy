@@ -2,10 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowRight, BookOpen, FileText, LoaderCircle, Plus } from "lucide-react";
 import { api, getErrorMessage } from "./api";
+import {
+  applyAppearance,
+  readAppearance,
+  writeAppearance,
+} from "./appearance";
+import type { AppearancePreferences } from "./appearance";
 import type { Space } from "./types";
 import { useSpaceRoute } from "./useSpaceRoute";
 import { AppShell } from "./components/AppShell";
 import { Dialog } from "./components/Dialog";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { SpaceWorkspace } from "./components/SpaceWorkspace";
 import { ToastProvider, useToast } from "./components/Toast";
 
@@ -21,6 +28,17 @@ function AppContent() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const createInputRef = useRef<HTMLInputElement>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [appearance, setAppearance] = useState<AppearancePreferences>(() => readAppearance());
+
+  useEffect(() => {
+    applyAppearance(appearance);
+  }, [appearance]);
+
+  const handleAppearanceChange = useCallback((next: AppearancePreferences) => {
+    setAppearance(next);
+    writeAppearance(next);
+  }, []);
 
   const loadSpaces = useCallback(async () => {
     setLoading(true);
@@ -110,6 +128,7 @@ function AppContent() {
         selectedSpaceId={selectedSpaceId}
         onSelect={openSpace}
         onCreate={openCreate}
+        onOpenSettings={() => setSettingsOpen(true)}
         onRetry={() => void loadSpaces()}
       >
         {selectedSpaceId ? (
@@ -182,6 +201,13 @@ function AppContent() {
           </div>
         </form>
       </Dialog>
+
+      <SettingsDialog
+        open={settingsOpen}
+        preferences={appearance}
+        onChange={handleAppearanceChange}
+        onClose={() => setSettingsOpen(false)}
+      />
     </>
   );
 }

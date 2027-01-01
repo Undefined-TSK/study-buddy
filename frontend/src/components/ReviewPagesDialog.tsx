@@ -60,7 +60,8 @@ export function ReviewPagesDialog({ document, onClose }: ReviewPagesDialogProps)
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [index, setIndex] = useState(0);
-  const [imageFailed, setImageFailed] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!documentId) {
@@ -68,7 +69,8 @@ export function ReviewPagesDialog({ document, onClose }: ReviewPagesDialogProps)
       setError(null);
       setLoading(false);
       setIndex(0);
-      setImageFailed(false);
+      setLoadedKey(null);
+      setFailedKey(null);
       return;
     }
     let active = true;
@@ -76,7 +78,8 @@ export function ReviewPagesDialog({ document, onClose }: ReviewPagesDialogProps)
     setError(null);
     setLoading(true);
     setIndex(0);
-    setImageFailed(false);
+    setLoadedKey(null);
+    setFailedKey(null);
     api
       .getDocumentIngestion(documentId)
       .then((result) => {
@@ -95,10 +98,11 @@ export function ReviewPagesDialog({ document, onClose }: ReviewPagesDialogProps)
 
   const pages = resolveRiskPages(report);
   const current = pages[index] ?? null;
-
-  useEffect(() => {
-    setImageFailed(false);
-  }, [index, documentId]);
+  // 以「文档 + 重载轮次 + 页码」为键判断加载态，翻页时骨架立即出现，不依赖 effect 的时序。
+  const imageKey =
+    document && current ? `${document.id}:${reloadKey}:${current.page_number}` : null;
+  const imageLoading = imageKey !== null && loadedKey !== imageKey;
+  const imageFailed = imageKey !== null && failedKey === imageKey;
 
   useEffect(() => {
     if (!document || pages.length === 0) return;
@@ -191,20 +195,37 @@ export function ReviewPagesDialog({ document, onClose }: ReviewPagesDialogProps)
               {getReasonLabels(current).join("；") || "未通过文本质量检查"}
             </p>
           </div>
-          {imageFailed ? (
-            <div className="review-state" role="alert">
-              该页图像暂时无法读取，请重新解析这份资料后再试。
-            </div>
-          ) : (
-            <div className="review-image-frame">
-              <img
-                key={current.page_number}
-                src={reviewImageUrl(document.id, current.page_number)}
-                alt={`${document.name} 第 ${current.page_number} 页待复核页图像`}
-                onError={() => setImageFailed(true)}
-              />
-            </div>
-          )}
+          <div className="review-image-frame" aria-busy={imageLoading}>
+            {imageFailed ? (
+              <div className="review-image-error" role="alert">
+                该页图像暂时无法读取，请重新解析这份资料后再试。
+              </div>
+            ) : (
+              <>
+                {imageLoading && (
+                  <div className="review-image-skeleton" role="status">
+                    <span className="review-image-skeleton__sheet" aria-hidden="true">
+                      <span className="review-image-skeleton__line" />
+                      <span className="review-image-skeleton__line" />
+                      <span className="review-image-skeleton__line review-image-skeleton__line--short" />
+                    </span>
+                    <span className="review-image-skeleton__label">
+                      <LoaderCircle className="spin" size={16} aria-hidden="true" />
+                      正在加载页面图像…
+                    </span>
+                  </div>
+                )}
+                <img
+                  key={current.page_number}
+                  className={imageLoading ? "review-image--loading" : undefined}
+                  src={reviewImageUrl(document.id, current.page_number)}
+                  alt={`${document.name} 第 ${current.page_number} 页待复核页图像`}
+                  onLoad={() => setLoadedKey(imageKey)}
+                  onError={() => setFailedKey(imageKey)}
+                />
+              </>
+            )}
+          </div>
         </div>
       ) : (
         <div className="review-state">没有可查看的待复核页。</div>

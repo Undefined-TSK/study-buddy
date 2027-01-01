@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, Query, status
 
 from app.deps import get_space_service
 from app.schemas import (
+    AgentNameRequest,
+    AgentResponse,
     PaginationQuery,
     SpaceDeleteRequest,
     SpaceList,
@@ -42,6 +44,17 @@ def rename_space(
     service: SpaceService = Depends(get_space_service),
 ):
     return SpaceResponse.model_validate(service.rename(space_id, payload.name))
+
+
+@router.patch("/{space_id}/agent", response_model=AgentResponse)
+def rename_agent(
+    space_id: str,
+    payload: AgentNameRequest,
+    service: SpaceService = Depends(get_space_service),
+):
+    return AgentResponse.model_validate(
+        service.rename_agent(space_id, payload.display_name)
+    )
 
 
 @router.delete("/{space_id}", status_code=status.HTTP_204_NO_CONTENT)
