@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from app.errors import AppError, CrossSpaceAccess, SpaceNotFound
+from app.errors import CrossSpaceAccess, RetrievalNotConfigured, SpaceNotFound
 
 
 @dataclass(slots=True)
@@ -93,7 +93,7 @@ def build_space_tools(
         if not query.strip():
             return {"hits": [], "note": "检索问题为空"}
         if embedding_service is None or vector_store is None:
-            raise AppError("检索工具缺少嵌入服务或向量库，未配置完成。")
+            raise RetrievalNotConfigured()
         vector = embedding_service.embed_query(query)
         hits = vector_store.client.query_points(
             collection_name=MATERIAL_COLLECTION,

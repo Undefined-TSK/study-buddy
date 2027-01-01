@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-study-agent-backend"
-version = "0.1.0"
+version = "0.6.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # 全部锁到实际验证过的版本：OpenAPI 快照与运行时行为必须可复现，

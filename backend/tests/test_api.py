@@ -383,6 +383,10 @@ def test_unexpected_error_returns_envelope_and_logs_traceback(caplog):
         response = test_client.get("/api/boom")
 
     assert response.status_code == 500
-    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+    body = response.json()["error"]
+    assert body["code"] == "INTERNAL_ERROR"
+    assert body["message"] == "服务器内部错误，请稍后重试。"
+    assert body["details"] is None, "500 响应不得回传异常类名等内部信息"
+    assert "RuntimeError" not in response.text
     assert any(record.exc_info for record in caplog.records), "500 必须带堆栈落日志"
     assert "RuntimeError" in caplog.text

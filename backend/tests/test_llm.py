@@ -4,7 +4,13 @@ from pathlib import Path
 import httpx
 import pytest
 from app.config import Settings
-from app.errors import CrossSpaceAccess, LlmNotConfigured, LlmRequestFailed, SpaceNotFound
+from app.errors import (
+    CrossSpaceAccess,
+    LlmNotConfigured,
+    LlmRequestFailed,
+    RetrievalNotConfigured,
+    SpaceNotFound,
+)
 from app.llm.client import LlmClient
 from app.llm.tools import ToolRegistry, build_space_tools
 from app.vector_store import MATERIAL_COLLECTION, VectorStore
@@ -219,6 +225,21 @@ def test_tools_reject_model_supplied_space_id(tools_env):
 
     with pytest.raises(CrossSpaceAccess):
         registry.call("search_material", {"space_id": "space-2", "query": "矩阵"})
+
+
+def test_search_material_reports_503_when_retrieval_dependency_missing(tools_env):
+    session, store = tools_env
+
+    # 嵌入服务缺失、向量库缺失两种降级形态都必须报 503（服务端未就绪），不是 500。
+    for kwargs in (
+        {"vector_store": store, "embedding_service": None},
+        {"vector_store": None, "embedding_service": StubEmbedding()},
+    ):
+        registry = build_space_tools(session=session, space_id="space-1", **kwargs)
+        with pytest.raises(RetrievalNotConfigured) as error:
+            registry.call("search_material", {"query": "定积分"})
+        assert error.value.code == "RETRIEVAL_NOT_CONFIGURED"
+        assert error.value.status_code == 503
 
 
 def test_tools_refuse_space_outside_the_request_context(tools_env):

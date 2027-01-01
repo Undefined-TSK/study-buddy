@@ -136,6 +136,12 @@ class LlmNotConfigured(AppError):
     message = "未配置大模型服务，请设置 LLM_BASE_URL 与 LLM_API_KEY。"
 
 
+class RetrievalNotConfigured(AppError):
+    code = "RETRIEVAL_NOT_CONFIGURED"
+    status_code = 503
+    message = "检索服务未就绪：缺少嵌入服务或向量库。"
+
+
 class LlmRequestFailed(AppError):
     code = "LLM_REQUEST_FAILED"
     status_code = 502
@@ -185,9 +191,7 @@ def register_error_handlers(app: FastAPI) -> None:
         )
         return JSONResponse(
             status_code=500,
-            content=error_payload(
-                "INTERNAL_ERROR", "服务器内部错误，请稍后重试。", {"type": type(exc).__name__}
-            ),
+            content=error_payload("INTERNAL_ERROR", "服务器内部错误，请稍后重试。"),
         )
 
 
