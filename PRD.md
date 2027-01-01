@@ -172,6 +172,31 @@
 | 运行托管 | 单镜像 + `/api/health` | 前端静态产物由 FastAPI 同源托管 |
 | 部署与 CI | Docker 多阶段单镜像 + 三份 compose（`compose.yml` 开发默认值 / `compose.staging.yml` 覆盖层 / `compose.prod.yml` 蓝绿）+ nginx 网关切上游 + GitHub Actions（复用 `scripts/quality_gate.py`，另验镜像可构建、compose 可解析） | 不引 Kubernetes 与云托管：单用户本地单机，蓝绿只需两色容器加一层反代；CI 不另写一套检查，与本地质量门同源，避免两套标准漂移 |
 
+### 11.1 选型判断标准与升级触发条件
+
+一句话标准：**通用能力用成熟库，业务胶水自己写。** 重试、日志、序列化、迁移、队列、配置这类「每个项目都要做、做法又都差不多」的事，直接买成熟库的账；业务特有的、边界清晰、几十行能写完的胶水，自己写更轻、更好读、更好改。判断只看两条：这项能力是不是通用能力，以及自研版本有没有明确的失效边界。
+
+本节与 4.1 / 4.2 同一口径：可以预留、可以手写，但必须写清「什么时候必须换」，避免以后被读成偷懒或遗忘。
+
+#### 11.1.1 本轮明确不引入（含触发条件）
+
+| 项 | 现在为什么不用 | 升级触发条件 | 触发后怎么做 |
+|---|---|---|---|
+| Redis | 单用户本地、单进程，唯一的异步动作是资料解析，进程内单 Worker + `documents.status` 状态机已经跑通（第 11 节「队列」行）；引入 Redis 等于多养一个 Broker 和一套部署编排，D-18 不允许 | 出现多用户并发上传，或后端需要多实例部署（进程内 Worker 不再能收敛任务） | 换 Celery + Redis 跑解析任务，`documents.status` 状态机保留为对外契约 |
+| 对象存储（S3 / MinIO） | 单机单盘，PDF 原件与风险页审阅图直接落 `backend/storage/`，消费者只有本机这一份；单机场景下对象存储只是多一跳网络、多一套凭据 | 需要多机共享同一份数据，或需要把文件对外分发（分享链接、CDN、第三方拉取） | 抽出存储接口，原件与审阅图改走对象存储，本地目录降为缓存 |
+| LangChain / LangGraph | D-21 已定：自研薄客户端 `llm/client.py` + 工具注册表 `llm/tools.py`，当前编排只有「一次请求 → 一个结构化对象」，框架的抽象在这里是净负担。本节只补触发条件，不重开决策 | 05 的按需对话做成**多轮 + 多工具循环**，需要状态机式编排与检查点，单次请求模型撑不住 | 只评估 LangGraph 这一层编排，不做全栈替换：`llm/client.py` 的 HTTP 与鉴权、`llm/tools.py` 的注册表、现有 JSON Schema 约束全部保留 |
+
+#### 11.1.2 已在手写，但设了升级触发点
+
+| 手写项 | 现状 | 现在为什么自己写 | 升级触发条件 | 触发后怎么做 |
+|---|---|---|---|---|
+| 迁移 | `app/migrations/runner.py`，append-only + 校验和防回改，3 个版本文件 + 1 张 `schema_migrations` 登记表 | 只有 6 张业务表，执行器不到 100 行；Alembic 要带一套 env 与 autogenerate 约定，收益覆盖不了这些表 | 业务表超过十几张，或多环境并行升级（需要 down 迁移、分支迁移、按环境差异化升级） | 换 Alembic，版本号按现有 `schema_migrations` 对齐导入，不回改已发布迁移 |
+| 契约类型生成 | `frontend/scripts/generate-contract.mjs`，从 `contracts/openapi.json` 生成 `contract.generated.ts`，`--check` 进质量门 | 快照只来自本项目的 Pydantic 模型，`$ref` / `anyOf` / `enum` / `const` / `array` / `object` 六种形态够用，脚本百来行且可读 | schema 里出现 `oneOf` 或 `nullable`（OpenAPI 3.1 的 `type: [x, "null"]`）这类脚本尚未覆盖的组合 | 换 openapi-typescript，产物仍是 `contract.generated.ts`，前端引用路径不变 |
+| LLM 调用重试 | `llm/client.py` 只有 `timeout_seconds`，无退避重试 | 调用量小、多为本地或局域网直连，失败按「本次请求失败」上报比静默重试更好排查 | LLM 调用需要退避重试（上游限流、偶发 5xx、视觉模型兜底页重试） | 上 tenacity，只在显式标注的重试点加装饰器，不做全局拦截 |
+| 日志 | `logging.basicConfig` + `app` / `app.ingestion` / 错误处理三个 logger，纯文本输出 | 单机单进程，日志直接看终端与容器输出，结构化字段没有消费者 | 需要结构化检索（按空间 / 文档 / 请求 id 过滤、聚合或接日志平台） | 上 structlog，输出 JSON 行，`basicConfig` 的位置换成 structlog 配置 |
+
+另：本轮补 `pytest-cov` 做覆盖率度量，但**不设高阈值门**。理由同上表——覆盖率百分比容易和真实风险脱钩，强行抬阈值会把时间花在凑行数上而不是补真实链路；它只用来让「这次改动覆盖了哪些模块」可见，不进 CI 失败条件。
+
 ## 12. 红线
 
 - 不生成虚假文献、虚假引用
