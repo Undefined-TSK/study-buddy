@@ -191,7 +191,7 @@ python scripts/start_preview.py                           # http://127.0.0.1:517
 
 ```bash
 curl.exe -L -o sample-materials.zip https://github.com/Undefined-TSK/study-buddy/releases/download/materials-v1/sample-materials.zip
-unzip -q sample-materials.zip -d pdfs   # 29 份 PDF，共 35.3 MB
+unzip -q sample-materials.zip -d pdfs   # 28 份 PDF + 1 个听力 MP3；PDF 合计 23.4 MB，整包 35.3 MB
 ```
 
 ### 12.2 上下文恢复顺序
@@ -210,7 +210,7 @@ unzip -q sample-materials.zip -d pdfs   # 29 份 PDF，共 35.3 MB
 
 - `frontend/node_modules` 会无故消失，构建报 `Cannot find module 'vite'` 时先 `npm install`。
 - 测试素材不在仓库里，走 Release（本机无 `gh`，用直链 `curl.exe`，见第 12.1 节）
-  （29 份 PDF / 35.3 MB，下载地址 `https://github.com/Undefined-TSK/study-buddy/releases/download/materials-v1/sample-materials.zip`）。
+  （28 份 PDF + 1 个听力 MP3；PDF 合计 23.4 MB，整包 35.3 MB，下载地址 `https://github.com/Undefined-TSK/study-buddy/releases/download/materials-v1/sample-materials.zip`）。
   `/tmp` 会被清空，解压后别写死路径；新增素材另起 `materials-v2`，不要覆盖旧 tag。
 - **Windows 上 `core.autocrlf=true` 曾让契约比对误报**：`.gitattributes` 已钉死 `eol=lf`，
   生成器 `--check` 也做了换行归一化，别再删这两处。

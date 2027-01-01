@@ -54,7 +54,7 @@ python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管
 
 ## 测试素材
 
-29 份真实课程 PDF（35.3 MB）不入仓库，走 GitHub Release。本机没有 `gh`，用直链下载
+28 份真实课程 PDF（合计 23.4 MB）+ 1 个听力 MP3 不入仓库，走 GitHub Release（下载到的整包 35.3 MB，差额是音频）。本机没有 `gh`，用直链下载
 （Windows 自带 `curl.exe`；有 `gh` 的环境可用 `gh release download materials-v1 --pattern sample-materials.zip`）：
 
 ```bash
