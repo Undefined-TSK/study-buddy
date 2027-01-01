@@ -71,7 +71,12 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
   const [documentDeleting, setDocumentDeleting] = useState(false);
   const [documentDeleteError, setDocumentDeleteError] = useState<string | null>(null);
 
-  const parsing = documents.some((item) => item.status === "parsing");
+  // 上传接口返回的状态是 stored（已入队未开跑），只认 parsing 会导致页面停在「待解析」不动。
+  // stored 与 parsing 都属于解析未完成，两者都要继续轮询，直到后端给出终态。
+  const pendingParseCount = documents.filter(
+    (item) => item.status === "stored" || item.status === "parsing",
+  ).length;
+  const parsing = pendingParseCount > 0;
   useEffect(() => {
     if (!parsing) return;
     const timer = window.setTimeout(() => void refresh(true), 2500);
@@ -97,6 +102,8 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
       setDocuments((current) => [uploaded, ...current]);
       onDocumentCountChange(space.document_count + 1);
       notify(`PDF“${uploaded.name}”已上传，正在后台解析`);
+      // 上传响应里的状态是 stored，立刻静默拉一次最新状态，并借 pendingParseCount 进入轮询。
+      void refresh(true);
     } catch (error) {
       const message = getErrorMessage(error);
       setUploadError(message);
@@ -213,7 +220,8 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
       {parsing && (
         <p className="inline-hint" role="status">
           <LoaderCircle className="spin" size={16} aria-hidden="true" />
-          后台正在解析资料，页面会自动刷新状态。
+          {pendingParseCount > 1 ? `正在解析 ${pendingParseCount} 份资料…` : "正在解析资料…"}
+          解析完成后会自动切换为「已入库」。
         </p>
       )}
 

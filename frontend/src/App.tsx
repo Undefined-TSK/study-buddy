@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowRight, BookOpen, FileText, LoaderCircle, Plus } from "lucide-react";
 import { api, getErrorMessage } from "./api";
@@ -18,6 +18,7 @@ function AppContent() {
   const [createName, setCreateName] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const createInputRef = useRef<HTMLInputElement>(null);
 
   const loadSpaces = useCallback(async () => {
     setLoading(true);
@@ -50,10 +51,13 @@ function AppContent() {
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const name = createName.trim();
-    if (!name || creating) {
-      if (!name) setCreateError("请输入空间名称。");
+    if (!name) {
+      // 自定义提示要真正显示：表单已 noValidate，原生 required 气泡不再抢先。
+      setCreateError("请输入空间名称。");
+      createInputRef.current?.focus();
       return;
     }
+    if (creating) return;
 
     setCreating(true);
     setCreateError(null);
@@ -132,17 +136,20 @@ function AppContent() {
         onClose={() => { if (!creating) setCreateOpen(false); }}
         closeDisabled={creating}
       >
-        <form onSubmit={handleCreate}>
+        <form onSubmit={handleCreate} noValidate>
           <div className="form-field">
             <label htmlFor="create-space-name">空间名称</label>
             <input
               id="create-space-name"
               data-autofocus
+              ref={createInputRef}
               value={createName}
-              onChange={(event) => setCreateName(event.target.value)}
+              onChange={(event) => {
+                setCreateName(event.target.value);
+                if (createError) setCreateError(null);
+              }}
               placeholder="输入课程名称"
               maxLength={60}
-              required
               disabled={creating}
               autoComplete="off"
             />
@@ -151,7 +158,7 @@ function AppContent() {
           {createError && <p className="form-message form-message--error" role="alert">{createError}</p>}
           <div className="dialog-actions">
             <button type="button" className="button button--secondary" onClick={() => setCreateOpen(false)} disabled={creating}>取消</button>
-            <button type="submit" className="button button--primary" disabled={creating || !createName.trim()}>
+            <button type="submit" className="button button--primary" disabled={creating}>
               {creating ? <LoaderCircle className="spin" size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
               {creating ? "正在创建…" : "创建空间"}
             </button>
