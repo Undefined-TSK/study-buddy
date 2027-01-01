@@ -130,9 +130,12 @@ CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一�
 1. 读本文件 → `PRD.md` 第 5/6 节（甲方 14 节课全貌与本轮范围 01–04）→ `CHECKLIST.md`（逐条事实）。
 2. 跑 `bash scripts/quality-gate.sh`，全绿再动代码；红了先修，不写新功能。
 3. 本地起服务：`bash start-preview.sh` → http://127.0.0.1:5173（前端已构建，FastAPI 同源托管）。
-4. 仓库：本地已 `git init` 并有首个提交，**远端尚未创建**（平台凭据无建库权限）。
-   推送前先在自己的账号建空仓库，然后：
-   `git remote add origin git@github.com:<账号>/study-buddy.git && git push -u origin main`
+4. 仓库：远端 `https://github.com/Undefined-TSK/study-buddy`（分支 `main`），CI 已跑通；
+   `git push` 用平台注入的 `GH_TOKEN`（已 `gh auth setup-git`）。
+   注意：CI 跑 Python 3.12、本地跑 3.14，注解与依赖版本差异只有 CI 会暴露——
+   本地全绿不等于 CI 绿，**改完必须看远端 CI 结果**。
+5. 依赖已锁版本（`backend/pyproject.toml` 全 `==`）。升级依赖会改变 OpenAPI，
+   必须同步 `python scripts/export_contract.py` 与 `npm run contract`，否则契约测试红。
 
 已知坑（真实踩过，别重复排查）：
 
