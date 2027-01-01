@@ -1235,6 +1235,20 @@ h3 {
   pointer-events: none;
 }
 
+/* 超出同屏上限的提示条数折叠成一行小字，避免提示堆高压住主操作按钮 */
+.toast-overflow-note {
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--muted);
+  background: var(--paper-light);
+  border: 1px solid var(--line-dark);
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: right;
+  animation: fade-in 180ms ease-out;
+}
+
 .toast {
   display: grid;
   align-items: center;

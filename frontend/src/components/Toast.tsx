@@ -16,6 +16,11 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+// 同屏最多 3 条，避免连续提示把页面右下角的主操作按钮压住；多出来的折叠成计数提示。
+const MAX_VISIBLE = 3;
+// 待读数上限：计数提示要反映真实待读条数，但状态不能无限堆积。
+const MAX_QUEUED = 12;
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(0);
@@ -27,7 +32,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const notify = useCallback((message: string, tone: ToastTone = "success") => {
     const id = ++nextId.current;
-    setToasts((current) => [...current.slice(-3), { id, message, tone }]);
+    setToasts((current) => [...current, { id, message, tone }].slice(-MAX_QUEUED));
     const timer = window.setTimeout(() => dismiss(id), 4500);
     timers.current.push(timer);
   }, [dismiss]);
@@ -37,11 +42,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => activeTimers.forEach((timer) => window.clearTimeout(timer));
   }, []);
 
+  const visibleToasts = toasts.slice(-MAX_VISIBLE);
+  const hiddenCount = toasts.length - visibleToasts.length;
+
   return (
     <ToastContext.Provider value={{ notify }}>
       {children}
       <div className="toast-viewport" aria-label="操作通知">
-        {toasts.map((toast) => {
+        {hiddenCount > 0 && <p className="toast-overflow-note">还有 {hiddenCount} 条通知</p>}
+        {visibleToasts.map((toast) => {
           const Icon = toast.tone === "success" ? CheckCircle2 : toast.tone === "error" ? AlertCircle : Info;
           return (
             <div
