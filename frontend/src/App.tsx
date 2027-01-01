@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { ArrowRight, BookOpen, FileText, LoaderCircle, Plus } from "lucide-react";
 import { api, getErrorMessage } from "./api";
 import type { Space } from "./types";
+import { useSpaceRoute } from "./useSpaceRoute";
 import { AppShell } from "./components/AppShell";
 import { Dialog } from "./components/Dialog";
 import { SpaceWorkspace } from "./components/SpaceWorkspace";
@@ -13,7 +14,8 @@ function AppContent() {
   const [spaces, setSpaces] = useState<Space[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(null);
+  // 当前空间以 URL 为准：刷新、粘贴链接、前进后退都由 useSpaceRoute 统一同步。
+  const { spaceId: selectedSpaceId, openSpace, clearSpace } = useSpaceRoute();
   const [createOpen, setCreateOpen] = useState(false);
   const [createName, setCreateName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -26,9 +28,6 @@ function AppContent() {
     try {
       const page = await api.getSpaces();
       setSpaces(page.items);
-      setSelectedSpaceId((current) =>
-        current && page.items.some((space) => space.id === current) ? current : null,
-      );
     } catch (error) {
       const message = getErrorMessage(error);
       setLoadError(message);
@@ -64,7 +63,7 @@ function AppContent() {
     try {
       const created = await api.createSpace(name);
       setSpaces((current) => [created, ...current]);
-      setSelectedSpaceId(created.id);
+      openSpace(created.id);
       setCreateOpen(false);
       notify(`学习空间“${created.name}”已创建`);
     } catch (error) {
@@ -82,8 +81,9 @@ function AppContent() {
 
   const handleSpaceDeleted = useCallback((spaceId: string) => {
     setSpaces((current) => current.filter((space) => space.id !== spaceId));
-    setSelectedSpaceId((current) => current === spaceId ? null : current);
-  }, []);
+    // 被删空间的那条历史记录直接换掉，后退不会再打开一个已不存在的空间。
+    if (spaceId === selectedSpaceId) clearSpace("replace");
+  }, [clearSpace, selectedSpaceId]);
 
   return (
     <>
@@ -92,7 +92,7 @@ function AppContent() {
         loading={loading}
         error={loadError}
         selectedSpaceId={selectedSpaceId}
-        onSelect={setSelectedSpaceId}
+        onSelect={openSpace}
         onCreate={openCreate}
         onRetry={() => void loadSpaces()}
       >
@@ -102,6 +102,7 @@ function AppContent() {
             spaceId={selectedSpaceId}
             onSpaceChange={handleSpaceChange}
             onSpaceDeleted={handleSpaceDeleted}
+            onBackToSpaces={() => clearSpace("replace")}
           />
         ) : (
           <section className="welcome-panel">

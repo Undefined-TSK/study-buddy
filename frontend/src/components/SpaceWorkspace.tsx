@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
   Bot,
   CalendarDays,
   FileText,
@@ -14,7 +15,7 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
-import { api, getErrorMessage } from "../api";
+import { ApiError, api, getErrorMessage } from "../api";
 import type { Space } from "../types";
 import { Dialog } from "./Dialog";
 import { DocumentsPanel } from "./DocumentsPanel";
@@ -27,6 +28,7 @@ interface SpaceWorkspaceProps {
   spaceId: string;
   onSpaceChange: (space: Space) => void;
   onSpaceDeleted: (spaceId: string) => void;
+  onBackToSpaces: () => void;
 }
 
 type TabId = "documents" | "topics" | "plan" | "profile";
@@ -53,11 +55,14 @@ export function SpaceWorkspace({
   spaceId,
   onSpaceChange,
   onSpaceDeleted,
+  onBackToSpaces,
 }: SpaceWorkspaceProps) {
   const { notify } = useToast();
   const [space, setSpace] = useState<Space | null>(null);
   const [spaceLoading, setSpaceLoading] = useState(true);
   const [spaceError, setSpaceError] = useState<string | null>(null);
+  // 链接里的空间 id 不存在（或已被删除）时，不给「重试」按钮，只引导回空间列表。
+  const [spaceMissing, setSpaceMissing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState<TabId>("documents");
   const [topicCount, setTopicCount] = useState(0);
@@ -76,6 +81,7 @@ export function SpaceWorkspace({
     let active = true;
     setSpaceLoading(true);
     setSpaceError(null);
+    setSpaceMissing(false);
     api
       .getSpace(spaceId)
       .then((result) => {
@@ -83,7 +89,11 @@ export function SpaceWorkspace({
       })
       .catch((error: unknown) => {
         if (!active) return;
-        const message = getErrorMessage(error);
+        const missing = error instanceof ApiError && (error.status === 404 || error.code === "SPACE_NOT_FOUND");
+        const message = missing
+          ? "该学习空间不存在或已被删除，请从左侧空间列表重新选择。"
+          : getErrorMessage(error);
+        setSpaceMissing(missing);
         setSpaceError(message);
         notify(message, "error");
       })
@@ -173,16 +183,23 @@ export function SpaceWorkspace({
     return (
       <section className="page-state" role="alert">
         <AlertCircle size={30} aria-hidden="true" />
-        <h1>无法打开学习空间</h1>
+        <h1>{spaceMissing ? "找不到这个学习空间" : "无法打开学习空间"}</h1>
         <p>{spaceError ?? "空间不存在或已被删除。"}</p>
-        <button
-          type="button"
-          className="button button--secondary"
-          onClick={() => setReloadKey((key) => key + 1)}
-        >
-          <RefreshCw size={17} aria-hidden="true" />
-          重新加载
-        </button>
+        {spaceMissing ? (
+          <button type="button" className="button button--secondary" onClick={onBackToSpaces}>
+            <ArrowLeft size={17} aria-hidden="true" />
+            返回空间列表
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="button button--secondary"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
+            <RefreshCw size={17} aria-hidden="true" />
+            重新加载
+          </button>
+        )}
       </section>
     );
   }
