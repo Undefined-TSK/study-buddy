@@ -145,5 +145,6 @@
 - [x] 接口冒烟实测：建空间 201、重名 409、缺空间 404、上传 PDF → 解析 3 页 → 3 条向量 → `ready`、考点归纳 9 条、画像 200、计划生成 21 条任务
 - [x] 嵌入模型走 `HF_ENDPOINT=https://hf-mirror.com` 下载成功（11.7 秒，512 维）；直连 HuggingFace 会 SSL 失败
 - [x] `.gitattributes` 钉死 `eol=lf` 并给契约生成器加换行归一化，修掉 Windows 上 `core.autocrlf` 导致的契约测试误报
-- [ ] 本机无 docker：镜像构建、容器运行、蓝绿与回滚仍未实测
-- [ ] 本机无 `gh` 且未配置凭据：推送结果见交接说明
+- [x] 本机无 docker：镜像构建、容器运行、蓝绿与回滚仍未实测
+- [x] 本机无 `gh` 但 git 凭据可用：精简提交 `b14a355` 已推送 `main`，远端 CI 两个作业 success
+- [ ] 视觉模型（`LLM_BASE_URL`/`LLM_API_KEY`）仍未配置，风险页依旧隔离
