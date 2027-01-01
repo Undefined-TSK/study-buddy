@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
   AlertCircle,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { api, getErrorMessage } from "../api";
 import type { StudyTask } from "../types";
+import { useAsyncResource } from "../useAsyncResource";
 import { useToast } from "./Toast";
 
 interface PlanPanelProps {
@@ -37,33 +38,17 @@ function formatDay(value: string) {
 
 export function PlanPanel({ spaceId, topicCount }: PlanPanelProps) {
   const { notify } = useToast();
-  const [tasks, setTasks] = useState<StudyTask[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [days, setDays] = useState(7);
   const [startDate, setStartDate] = useState(todayISO);
   const [generating, setGenerating] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [reloadKey, setReloadKey] = useState(0);
 
-  const loadTasks = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const page = await api.getTasks(spaceId);
-      setTasks(page.items);
-    } catch (loadError) {
-      const message = getErrorMessage(loadError);
-      setError(message);
-      notify(message, "error");
-    } finally {
-      setLoading(false);
-    }
-  }, [spaceId, notify]);
-
-  useEffect(() => {
-    void loadTasks();
-  }, [loadTasks, reloadKey]);
+  const loadTasks = useCallback(async () => (await api.getTasks(spaceId)).items, [spaceId]);
+  const { data: tasks, setData: setTasks, loading, error, refresh, reload } =
+    useAsyncResource<StudyTask[]>(loadTasks, {
+      initialData: [],
+      onError: (message) => notify(message, "error"),
+    });
 
   const grouped = useMemo(() => {
     const buckets = new Map<string, StudyTask[]>();
@@ -85,7 +70,7 @@ export function PlanPanel({ spaceId, topicCount }: PlanPanelProps) {
     try {
       const result = await api.generatePlan(spaceId, { days, start_date: startDate });
       setWarnings(result.warnings);
-      await loadTasks();
+      await refresh();
       notify(
         result.created > 0
           ? `已生成 ${result.created} 条复习任务（${result.start_date} 至 ${result.end_date}）`
@@ -190,7 +175,7 @@ export function PlanPanel({ spaceId, topicCount }: PlanPanelProps) {
           <button
             type="button"
             className="button button--secondary"
-            onClick={() => setReloadKey((key) => key + 1)}
+            onClick={reload}
           >
             <RefreshCw size={16} aria-hidden="true" />
             重新加载

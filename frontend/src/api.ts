@@ -3,7 +3,6 @@ import type {
   Document,
   DocumentList,
   ErrorResponse,
-  IngestionReport,
   PlanGenerateRequest,
   PlanGenerateResponse,
   Space,
@@ -131,9 +130,6 @@ export const api = {
       }),
     ),
 
-  getDocument: (id: string) =>
-    request<Document>(buildPath("/api/documents/{document_id}", { document_id: id })),
-
   uploadDocument: (spaceId: string, file: File, name: string) => {
     const form = new FormData();
     form.append("file", file);
@@ -159,11 +155,6 @@ export const api = {
     request<Document>(buildPath("/api/documents/{document_id}/reparse", { document_id: id }), {
       method: "POST",
     }),
-
-  getIngestionReport: (id: string) =>
-    request<IngestionReport>(
-      buildPath("/api/documents/{document_id}/ingestion", { document_id: id }),
-    ),
 
   getProfile: (spaceId: string) =>
     request<SpaceProfile>(buildPath("/api/spaces/{space_id}/profile", { space_id: spaceId })),

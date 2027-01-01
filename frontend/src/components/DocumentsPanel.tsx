@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { api, documentContentUrl, getErrorMessage, reviewImageUrl } from "../api";
 import type { Document, DocumentStatus, Space } from "../types";
+import { useAsyncResource } from "../useAsyncResource";
 import { Dialog } from "./Dialog";
 import { useToast } from "./Toast";
 
@@ -51,12 +52,15 @@ function formatSize(bytes: number) {
 export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelProps) {
   const { notify } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [documents, setDocuments] = useState<Document[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+
+  const loadDocuments = useCallback(async () => (await api.getDocuments(space.id)).items, [space.id]);
+  const { data: documents, setData: setDocuments, loading, error: loadError, refresh, reload } =
+    useAsyncResource<Document[]>(loadDocuments, {
+      initialData: [],
+      onError: (message) => notify(message, "error"),
+    });
 
   const [renamingDocument, setRenamingDocument] = useState<Document | null>(null);
   const [documentName, setDocumentName] = useState("");
@@ -67,36 +71,12 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
   const [documentDeleting, setDocumentDeleting] = useState(false);
   const [documentDeleteError, setDocumentDeleteError] = useState<string | null>(null);
 
-  const loadDocuments = useCallback(
-    async (silent = false) => {
-      if (!silent) {
-        setLoading(true);
-        setLoadError(null);
-      }
-      try {
-        const page = await api.getDocuments(space.id);
-        setDocuments(page.items);
-      } catch (error) {
-        const message = getErrorMessage(error);
-        setLoadError(message);
-        if (!silent) notify(message, "error");
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [space.id, notify],
-  );
-
-  useEffect(() => {
-    void loadDocuments();
-  }, [loadDocuments, reloadKey]);
-
   const parsing = documents.some((item) => item.status === "parsing");
   useEffect(() => {
     if (!parsing) return;
-    const timer = window.setTimeout(() => void loadDocuments(true), 2500);
+    const timer = window.setTimeout(() => void refresh(true), 2500);
     return () => window.clearTimeout(timer);
-  }, [parsing, documents, loadDocuments]);
+  }, [parsing, documents, refresh]);
 
   const handleUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -251,7 +231,7 @@ export function DocumentsPanel({ space, onDocumentCountChange }: DocumentsPanelP
           <button
             type="button"
             className="button button--secondary"
-            onClick={() => setReloadKey((key) => key + 1)}
+            onClick={reload}
           >
             <RefreshCw size={16} aria-hidden="true" />
             重新加载

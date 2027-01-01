@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { api, getErrorMessage } from "../api";
 import type { Topic } from "../types";
+import { useAsyncResource } from "../useAsyncResource";
 import { useToast } from "./Toast";
 
 interface TopicPanelProps {
@@ -18,31 +19,14 @@ interface TopicPanelProps {
 
 export function TopicPanel({ spaceId, documentCount, onCountChange }: TopicPanelProps) {
   const { notify } = useToast();
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [reloadKey, setReloadKey] = useState(0);
 
-  const loadTopics = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const page = await api.getTopics(spaceId);
-      setTopics(page.items);
-    } catch (loadError) {
-      const message = getErrorMessage(loadError);
-      setError(message);
-      notify(message, "error");
-    } finally {
-      setLoading(false);
-    }
-  }, [spaceId, notify]);
-
-  useEffect(() => {
-    void loadTopics();
-  }, [loadTopics, reloadKey]);
+  const loadTopics = useCallback(async () => (await api.getTopics(spaceId)).items, [spaceId]);
+  const { data: topics, loading, error, refresh, reload } = useAsyncResource<Topic[]>(
+    loadTopics,
+    { initialData: [], onError: (message) => notify(message, "error") },
+  );
 
   useEffect(() => {
     onCountChange?.(topics.length);
@@ -55,7 +39,7 @@ export function TopicPanel({ spaceId, documentCount, onCountChange }: TopicPanel
     try {
       const result = await api.analyzeTopics(spaceId, 20);
       setWarnings(result.warnings);
-      await loadTopics();
+      await refresh();
       notify(
         `考点分析完成：新增 ${result.created} 条，更新 ${result.updated} 条（${result.source === "llm" ? "模型归纳" : "本地归纳"}）`,
       );
@@ -119,7 +103,7 @@ export function TopicPanel({ spaceId, documentCount, onCountChange }: TopicPanel
           <button
             type="button"
             className="button button--secondary"
-            onClick={() => setReloadKey((key) => key + 1)}
+            onClick={reload}
           >
             <RefreshCw size={16} aria-hidden="true" />
             重新加载

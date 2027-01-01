@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, LoaderCircle, RefreshCw, Save, UserRound } from "lucide-react";
 import { api, getErrorMessage } from "../api";
 import type { SelfLevel, SpaceProfile, Topic } from "../types";
+import { useAsyncResource } from "../useAsyncResource";
 import { useToast } from "./Toast";
 
 interface ProfilePanelProps {
   spaceId: string;
+}
+
+interface ProfileBundle {
+  profile: SpaceProfile;
+  topics: Topic[];
 }
 
 const LEVELS: { value: SelfLevel; label: string; hint: string }[] = [
@@ -18,12 +24,7 @@ const LEVELS: { value: SelfLevel; label: string; hint: string }[] = [
 
 export function ProfilePanel({ spaceId }: ProfilePanelProps) {
   const { notify } = useToast();
-  const [profile, setProfile] = useState<SpaceProfile | null>(null);
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
 
   const [examDate, setExamDate] = useState("");
   const [dailyMinutes, setDailyMinutes] = useState(60);
@@ -31,33 +32,23 @@ export function ProfilePanel({ spaceId }: ProfilePanelProps) {
   const [weakIds, setWeakIds] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [profileResult, topicResult] = await Promise.all([
-        api.getProfile(spaceId),
-        api.getTopics(spaceId),
-      ]);
-      setProfile(profileResult);
-      setTopics(topicResult.items);
-      setExamDate(profileResult.exam_date ?? "");
-      setDailyMinutes(profileResult.daily_minutes);
-      setLevel(profileResult.self_level);
-      setWeakIds(profileResult.weak_topic_ids);
-      setNotes(profileResult.notes ?? "");
-    } catch (loadError) {
-      const message = getErrorMessage(loadError);
-      setError(message);
-      notify(message, "error");
-    } finally {
-      setLoading(false);
-    }
-  }, [spaceId, notify]);
+  const loadProfile = useCallback(async () => {
+    const [saved, page] = await Promise.all([api.getProfile(spaceId), api.getTopics(spaceId)]);
+    setExamDate(saved.exam_date ?? "");
+    setDailyMinutes(saved.daily_minutes);
+    setLevel(saved.self_level);
+    setWeakIds(saved.weak_topic_ids);
+    setNotes(saved.notes ?? "");
+    return { profile: saved, topics: page.items };
+  }, [spaceId]);
 
-  useEffect(() => {
-    void load();
-  }, [load, reloadKey]);
+  const { data, setData, loading, error, reload } = useAsyncResource<ProfileBundle | null>(
+    loadProfile,
+    { initialData: null, onError: (message) => notify(message, "error") },
+  );
+
+  const profile = data?.profile ?? null;
+  const topics = data?.topics ?? [];
 
   const toggleWeak = (topicId: string) => {
     setWeakIds((current) =>
@@ -79,7 +70,7 @@ export function ProfilePanel({ spaceId }: ProfilePanelProps) {
         weak_topic_ids: weakIds,
         notes: notes.trim() || null,
       });
-      setProfile(updated);
+      setData((current) => (current ? { ...current, profile: updated } : current));
       notify("空间画像已保存");
     } catch (saveError) {
       notify(getErrorMessage(saveError), "error");
@@ -110,7 +101,7 @@ export function ProfilePanel({ spaceId }: ProfilePanelProps) {
           <button
             type="button"
             className="button button--secondary"
-            onClick={() => setReloadKey((key) => key + 1)}
+            onClick={reload}
           >
             <RefreshCw size={16} aria-hidden="true" />
             重新加载
