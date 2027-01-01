@@ -23,7 +23,7 @@
 
 - [x] `AGENTS.md` 为规则唯一来源（技术栈、分层、命名、契约、数据、配置、异常、前端、质量门、产品边界）
 - [x] `.cursorrules` 只保留 7 条硬约束并指向 `AGENTS.md`，不重复正文
-- [x] 规则逐条对齐原始要求：目录结构、命名、统一响应、禁硬编码密钥、禁省异常、分层边界、契约先行、测试金字塔、三环境、零停机、幂等与对账
+- [x] 规则逐条对齐原始要求：目录结构、命名、统一响应、禁硬编码密钥、禁省异常、分层边界、契约先行、测试金字塔、三环境、发布可回滚、幂等与对账（原「零停机」口径已于 2027-01-01 调整为单色滚动重启，秒级停机，原因见第 8 节）
 - [ ] 旧云开发机的 `/workspace/.trae/hooks/inject-rules.sh` 每轮自动注入：**不在仓库内、本机不可复现**，规则改由 `AGENTS.md` 与 `.cursorrules` 承载（需要时人工对齐第 0 节）
 
 ## 2 接口契约
@@ -121,27 +121,47 @@
 - [x] 本地全功能预览 `http://127.0.0.1:5173` 可访问
 - [x] `Dockerfile` 多阶段：`node:20-slim` 构建前端 + `python:3.12-slim` 运行，依赖只读 `backend/pyproject.toml`（可编辑安装保证 `frontend/dist` 与 `storage` 路径正确），非 root 用户、内置 `/api/health` 健康检查
 - [x] `.dockerignore` 排除 `.env*`、`backend/storage`、`frontend/node_modules`、`frontend/dist`（由安全扫描 SEC008 守卫）；其中 `backend/vendor` 是云开发机残留排除项，本机没有该目录，保留无害
-- [x] 两套配置：`deploy/compose.yml`（开发默认值：`LOG_LEVEL=DEBUG`、CORS 只放行 5173）、`deploy/compose.staging.yml`（预发覆盖层：`LOG_LEVEL=INFO`、CORS 放行 8081）、`deploy/compose.prod.yml`（蓝绿 `app-blue`/`app-green` + nginx 网关 8080）
+- [x] 两套配置：`deploy/compose.yml`（开发默认值：`LOG_LEVEL=DEBUG`、CORS 只放行 5173）、`deploy/compose.staging.yml`（预发覆盖层：`LOG_LEVEL=INFO`、CORS 放行 8081）、`deploy/compose.prod.yml`（`app-blue`/`app-green` 两色定义 + nginx 网关 8080；同一时刻只跑一色）
+- [x] 发布口径定为**单色滚动重启**：停旧色 → 起新色 → 健康门 → 切 nginx 上游；不再追求零停机
+- [x] 蓝绿双色并行**已证伪**（2027-01-01 实测）：两色共用 `prod-data` 卷，green 启动即退出，日志为 `RuntimeError: Storage folder /data/qdrant is already accessed by another instance of Qdrant client`（Qdrant 本地模式 portalocker 单写者）；SQLite 同样是单写者。并行前提是换 Qdrant 服务端模式与多写者库，不在本轮
+- [x] `scripts/release.sh` 单色滚动重启：镜像存在校验 → 停旧色（开始计停机）→ 起新色 → 健康门（HTTP 200 **且响应体 `status=="ok"`**，`degraded` 不放行）→ 切 nginx 上游并 reload → 写 `releases.log`（含 `downtime=Ns`）；失败则停新色、按上一条成功记录的 tag 把旧色起回来、nginx 上游不动、记 `failed` 并退出 1
+- [x] `scripts/rollback.sh`：从 `releases.log` 取最后两条成功记录（当前版 / 上一版），停当前 → 起上一版 → 健康门 → 切 nginx 上游 → 记 `rollback`；每步打印累计耗时，失败则把当前版起回来且 nginx 不动；记录与 nginx 上游不一致时拒绝执行
+- [x] 服务器端不直接暴露容器：蓝色/绿色仅绑定 `127.0.0.1:8081|8082` 供健康检查，对外只有网关
+- [x] 反代上游切换改为「模板重生成 + `cat` 原地覆盖」：`deploy/active.conf` 是 bind mount 的单文件，`sed -i` 会换 inode 导致容器里读到的还是旧内容（reload 后上游不生效），脚本已避开
+- [x] CI 模板 `.github/workflows/ci.yml`：调用同一份 `scripts/quality_gate.py`，另有镜像可构建校验
+- [x] `image` 作业新增 compose 配置校验：`APP_ENV=dev docker compose -f deploy/compose.yml config`、`APP_ENV=staging docker compose -f deploy/compose.yml -f deploy/compose.staging.yml config`、`docker compose -f deploy/compose.prod.yml config` 各解析一次（CI 实测）
+- [x] 仓库推送到 https://github.com/Undefined-TSK/study-buddy（`main`）
+- [x] 远端 CI 真实跑通：`quality-gate` 与 `image`（`docker build`）两个作业均 success
+- [x] CI 首跑抓到两个只有 3.12 才暴露的缺陷并已修复：类体注解被同名方法遮蔽、依赖未锁导致契约快照漂移
+- [x] 依赖锁到已验证版本后，独立 Python 3.12 虚拟环境重装复跑全过
+- [x] 容器起服务演练（本机 Docker Desktop 29.10.2 + Compose v5.8.1，镜像 `study-buddy:rel-*` 669MB）：`app-blue` 冷启动到 `/api/health` 返回 `status=ok` 约 4 秒
+- [x] 单色滚动重启 + 回滚端到端演练（2027-01-01，Git Bash 执行，同一套 prod compose 与 nginx 网关）：
+
+  | 动作 | 命令 | 结果 | 停机 | 每步耗时（累计） |
+  |---|---|---|---|---|
+  | 基线 | — | `app-blue` + `rel-1` 在服务，nginx → `app-blue` | — | — |
+  | 发布 1 | `bash scripts/release.sh rel-2` | `app-green` + `rel-2` 在服务，nginx → `app-green` | 5s | 校验 0s / 网关 1s / 停旧 1s / 起新 2s / 健康门 3→5s / 切流 5s / 完成 6s |
+  | 发布 2 | `bash scripts/release.sh rel-3` | `app-blue` + `rel-3` 在服务，nginx → `app-blue` | 5s | 停旧 1s / 起新 2s / 健康门 2→5s / 切流 5s / 完成 6s |
+  | 回滚 | `bash scripts/rollback.sh` | 回到 `app-green` + `rel-2`，nginx → `app-green` | 5s | 停当前 0s / 起上一版 1s / 健康门 1→4s / 切流 4s / 完成 5s |
+  | 失败保护 | `bash scripts/release.sh no-such-tag` | 镜像不存在，旧色 `app-green` 未动，退出码 1 | 0s | 校验 0s 即退出 |
+
+  三次切换后经网关 `http://127.0.0.1:8080/api/health` 均返回 `{"status":"ok","env":"prod",...}`；
+  `releases.log` 最终三行：`rel-2 app-green released downtime=5s`、`rel-3 app-blue released downtime=5s`、`rel-2 app-green rollback downtime=5s`
 - [x] 预发默认值按环境区分：compose 无单文件按 `APP_ENV` 分支能力，改用覆盖层 `-f deploy/compose.yml -f deploy/compose.staging.yml`，宿主环境变量仍可覆盖
 - [x] 数据卷改名已在 `README.md`/`AGENTS.md` 说明：合并后为 `study-buddy-dev_app-data`、`study-buddy-staging_app-data`，旧卷 `study-buddy-dev_dev-data`、`study-buddy-staging_staging-data` 未删；旧环境直接 `up` 会起空库，迁移命令见 README
 - [x] 密钥只走 `${VAR:-}` 注入，不落 compose 文件、不进镜像、不进日志
-- [x] 零停机脚本 `scripts/release.sh`：起目标色 → 60 次健康轮询 → 切 nginx 上游 → 停旧色 → 写发布记录
-- [x] 一键回滚脚本 `scripts/rollback.sh`：读 `backend/storage/runtime/releases.log` 回到上一版镜像与颜色
-- [x] 服务器端不直接暴露容器：蓝色/绿色仅绑定 `127.0.0.1:8081|8082` 供健康检查，对外只有网关
-- [x] 反代模板生成与上游切换的 sed 逻辑实测通过（`__UPSTREAM__` → `app-blue` → `app-green`）
 - [x] CI 模板 `.github/workflows/ci.yml`：调用同一份 `scripts/quality_gate.py`，另有镜像可构建校验
 - [x] `image` 作业新增 compose 配置校验：`APP_ENV=dev docker compose -f deploy/compose.yml config`、`APP_ENV=staging docker compose -f deploy/compose.yml -f deploy/compose.staging.yml config`、`docker compose -f deploy/compose.prod.yml config` 各解析一次（本机无 docker，由 CI 实测）
 - [x] 仓库推送到 https://github.com/Undefined-TSK/study-buddy（`main`）
 - [x] 远端 CI 真实跑通：`quality-gate` 与 `image`（`docker build`）两个作业均 success
 - [x] CI 首跑抓到两个只有 3.12 才暴露的缺陷并已修复：类体注解被同名方法遮蔽、依赖未锁导致契约快照漂移
 - [x] 依赖锁到已验证版本后，独立 Python 3.12 虚拟环境重装复跑全过
-- [ ] 容器起服务与蓝绿切换演练：CI 只验证了镜像能构建，运行态仍需 docker 环境
-- [ ] 蓝绿切换与回滚的端到端演练：同上，未执行
+- [x] 单色滚动重启与回滚的端到端演练已完成，数据见本节上方表格（不再有待验证项）
 
 ## 9 剩余工作
 
 - [x] 前置已完成：工作区未提交的前端重构（`useAsyncResource` 抽取）已修到质量门全绿（当时六步，现为七步）并分三个提交入库
-- [x] 步骤 6：质量门、CI 模板、Dockerfile、compose、蓝绿与回滚脚本
+- [x] 步骤 6：质量门、CI 模板、Dockerfile、compose、单色滚动重启与回滚脚本
 - [x] 推仓库并在远端真跑一次 CI
 - [x] 步骤 7 前半：包内 28 份 PDF 批量探针（本轮真跑，结论见第 5 节）
 - [ ] 步骤 7 后半：视觉模型实测（无端点，标记未验证）
@@ -150,12 +170,14 @@
 - [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，`origin/main` 已同步（当前 HEAD `a874f0f`）；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
 - [x] 后端技术债 6 项（WAL/busy_timeout、500 堆栈日志、`requires-python` 收窄到 3.12、工具空间隔离与真实嵌入接口、删死代码 `create_schema`、`APP_VERSION=0.6.0`）已推送 `7b373d1`；远端 CI run [53124544559](https://github.com/Undefined-TSK/study-buddy/actions/runs/53124544559) 的 `quality-gate` 与 `image` 两个 job 均 success
 - [x] 审查与后端快检遗留 4 项已处理：500 响应 `details` 去掉异常类名（只留通用文案 + 日志）、`tools.py` 缺嵌入/向量库由 500 改 503 `RETRIEVAL_NOT_CONFIGURED`（含错误码表与测试）、`backend/pyproject.toml` 版本 `0.1.0 → 0.6.0`、清理过期预览产物 `backend/storage/runtime/preview.pid` 与 `backend/storage/logs/preview.log`（删除前确认 PID 38492/31724/40228 均已退出、5173/8000/8010 无监听）已推送 `c5e6cf2`；本机质量门七步全绿（后端 62 项、前端 18 项测试通过），远端 CI run [53126837703](https://github.com/Undefined-TSK/study-buddy/actions/runs/53126837703) 的 `quality-gate` 与 `image` 两个 job 均 success
+- [x] 发布口径改为单色滚动重启并实测（2027-01-01）：`scripts/release.sh` 重写为「停旧 → 起新 → 响应体健康门 → 切流 → 记录」，`scripts/rollback.sh` 重写为按发布记录取上一版并逐步记时；`AGENTS.md` / `PRD.md` / `README.md` 同步去掉「蓝绿并行/零停机」，写清 Qdrant 本地模式文件锁与 SQLite 单写者为什么不能并行；本机连做两次发布（各停机 5s）再回滚一次（5s）全部通过
+- [x] 本轮实测踩到并修掉两个脚本缺陷：①`compose_for()` 忘了 `"$@"` 转发，停旧色/起新色两条命令被吞掉、静默不执行；②`sed -i` 改 bind mount 的 `deploy/active.conf` 会换 inode，容器里读不到新上游
 - [x] 前端遗留 3 项已处理并推送 `b5a89a7`：①Toast 同屏可见由 4 条降到 3 条、多余折叠成「还有 N 条通知」，不再压住右下角「保存画像」按钮（待读队列上限 12，动效仍为 180ms 入场）；②`frontend/package.json` `version` `0.1.0 → 0.6.0` 与后端对齐（依赖未动）；③`frontend/e2e/__manual-smoke.spec.ts` 在本机工作区不存在（`git status` 与全盘搜索均无命中），既未收编也未删除，仓库无悬空文件。本机 `tsc --noEmit` / `npm run build` / `npm test`（前端 20 项）/ `npm run test:e2e`（3 项）四项全绿
 
 ## 10 本机交接（2027-01-01，Windows 11）
 
 - [x] 仓库克隆到 `D:\study-buddy`（`main`，当前提交 `a874f0f`；旧文里记的 `4537d17` 在库中不存在，已纠正。回填本行提交号的那次提交只改这一行，`git log -1` 看到的是它）
-- [x] 本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本
+- [x] 交接时本机无 bash / gh / docker，`quality-gate.sh` 与 `start-preview.sh` 已改写为跨平台 Python 脚本；2027-01-01 起本机补上了 Git Bash 与 Docker Desktop（仍无 `gh`），发布链路因此可以本机实跑
 - [x] `python -m venv .venv` + `pip install -e "backend[dev]"` + `npm ci` 在本机装通（PyPI 直连超时，改用阿里云镜像）
 - [x] `python scripts/quality_gate.py` 在本机最近一次复跑（提交 `c5e6cf2`，2027-01-01）七步全绿：后端 62 项、前端 18 项测试通过，安全扫描 71 个文件命中 0 项，契约无漂移
 - [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 61 项通过
@@ -165,6 +187,6 @@
 - [x] 接口冒烟实测：建空间 201、重名 409、缺空间 404、上传 PDF → 解析 3 页 → 3 条向量 → `ready`、考点归纳 9 条、画像 200、计划生成 21 条任务
 - [x] 嵌入模型走 `HF_ENDPOINT=https://hf-mirror.com` 下载成功（11.7 秒，512 维）；直连 HuggingFace 会 SSL 失败
 - [x] `.gitattributes` 钉死 `eol=lf` 并给契约生成器加换行归一化，修掉 Windows 上 `core.autocrlf` 导致的契约测试误报
-- [x] 本机无 docker：镜像构建、容器运行、蓝绿与回滚仍未实测
+- [x] 本机已有 Docker Desktop 29.10.2（Linux 容器）+ Compose v5.8.1：镜像构建、容器起服务、单色滚动重启、回滚均于 2027-01-01 实测通过（数据见第 8 节）；跑 `release.sh`/`rollback.sh` 要用 Git Bash（`D:\软件\Git\bin\bash.exe`），PATH 上的 `bash` 是 WSL 的、未开 docker 集成会报 `could not be found in this WSL 2 distro`
 - [x] 本机无 `gh` 但 git 凭据可用：`b14a355`、`e383b8e` 已推送 `main`，CI 两个作业按提交记录均为 success（本轮未联网复查远端）
 - [ ] 视觉模型（`LLM_BASE_URL`/`LLM_API_KEY`）仍未配置，风险页依旧隔离

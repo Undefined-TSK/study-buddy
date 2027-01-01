@@ -1,4 +1,6 @@
-# 生产环境：蓝绿两色 + nginx 反代。同一镜像 tag 同时只跑一色，切换由 scripts/release.sh 完成。
+# 生产环境：两色服务定义 + nginx 反代，但采用单色滚动重启——旧色停掉之后才起新色，
+# 同一时刻只有一色在跑（Qdrant 本地模式 portalocker 单写者 + SQLite 单写者，两色并行必有一色起不来）。
+# 切换与回滚分别由 scripts/release.sh / scripts/rollback.sh 完成。
 # 密钥只从宿主环境或 .env 注入（${VAR:-} 形式），不写进本文件、不进镜像。
 name: study-buddy-prod
 

@@ -118,8 +118,11 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
   alpine sh -c "cd /from && cp -a . /to"          # 预发同理，换成 staging 两个卷名
 ```
 
-生产蓝绿：`bash scripts/release.sh <tag>`，回滚 `bash scripts/rollback.sh`（仅 Linux 服务器；本机无 docker，
-镜像构建、起服务、蓝绿与回滚均未实测，CI 只验证镜像能构建与 compose 能解析）。
+生产用**单色滚动重启**：`bash scripts/release.sh <tag>`，回滚 `bash scripts/rollback.sh`（仅 Linux 服务器；
+本机已用 Git Bash + Docker Desktop 实测）。同一时刻只跑一色——旧色停掉之后再起新色，健康门通过才切 nginx 上游，
+停机窗口实测约 5 秒。蓝绿双色并行不可行：Qdrant 本地模式用 portalocker 独占数据目录、SQLite 单写者，
+两色共用同一个 `prod-data` 卷时后起那色启动即失败（`Storage folder /data/qdrant is already accessed by another instance`）。
+发布失败会自动把旧色起回来、nginx 上游保持不动；回滚按 `backend/storage/runtime/releases.log` 回到上一版。
 
 ## 当前边界
 

@@ -51,8 +51,8 @@
 | 构建 | `cd frontend && npm run build` |
 | 契约同步 | `python scripts/export_contract.py` → `npm run contract`（在 `frontend/` 下） |
 | 质量门（提交前唯一入口） | `python scripts/quality_gate.py`（七步：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约） |
-| 容器化 | `docker compose -f deploy/compose.yml`（开发）；预发叠加 `-f deploy/compose.staging.yml`（`APP_ENV=staging APP_PORT=8081`）；生产蓝绿见 `deploy/compose.prod.yml` |
-| 发布 / 回滚 | `bash scripts/release.sh <tag>` / `bash scripts/rollback.sh`（仅 Linux 服务器） |
+| 容器化 | `docker compose -f deploy/compose.yml`（开发）；预发叠加 `-f deploy/compose.staging.yml`（`APP_ENV=staging APP_PORT=8081`）；生产用 `deploy/compose.prod.yml`，两色服务定义但**单色滚动重启**（同一时刻只跑一色） |
+| 发布 / 回滚 | `bash scripts/release.sh <tag>` / `bash scripts/rollback.sh`（仅 Linux 服务器；单色滚动重启，有秒级停机） |
 
 ## 1 技术栈（已定稿，不得擅自替换）
 
@@ -105,8 +105,13 @@ TS 变量/函数 `camelCase`、类型 `PascalCase`、组件 `PascalCase.tsx`；
 1. expand：加新列/新表（可空或带默认值），代码同时兼容新旧结构；
 2. migrate：回填数据，读写先切到新结构，旧结构继续保留；
 3. contract：确认没有代码再读旧结构后，才在后续发布中删除。
-SQLite 单写者 + 启动即迁移，所以「带结构变更的发布」不许用蓝绿：先停服发布 expand，
-跑通后再走正常的蓝绿代码发布。
+SQLite 单写者 + 启动即迁移，所以「带结构变更的发布」不许滚动叠加：先停服发布 expand，
+跑通后再走正常的单色滚动重启代码发布。
+单色滚动重启（停旧色 → 起新色 → 健康门 → 切 nginx）是当前唯一发布路径；
+**蓝绿双色并行已被实测证伪**：Qdrant 本地模式用 portalocker 独占 `QDRANT_PATH`，
+SQLite 也是单写者，两色共用同一 `prod-data` 卷时后起的那色必然启动失败
+（`Storage folder /data/qdrant is already accessed by another instance`），所以不要退回并行方案。
+并行要成立的前提是先把 Qdrant 换服务端模式、SQLite 换多写者库，那是独立一轮的事。
 
 ## 6 配置与密钥
 
@@ -219,8 +224,16 @@ unzip -q sample-materials.zip -d pdfs   # 28 份 PDF + 1 个听力 MP3；PDF 合
   HuggingFace 直连会 `CERTIFICATE_VERIFY_FAILED`，嵌入模型必须走 `HF_ENDPOINT=https://hf-mirror.com`
   （`start_preview.py` 已默认设置）。
 - 迁移文件只增不改，改历史迁移会启动即报错（校验和不匹配）。
-- 本机没有 docker：`Dockerfile` 只在 CI runner 上验证过「能构建」，容器起服务、
-  蓝绿切换、回滚都**没有跑过**，有 docker 的环境先 `docker compose -f deploy/compose.yml up -d --build` 再说。
+- **蓝绿并行不可行（实测证伪，别再试）**：两色共用 `prod-data` 卷，Qdrant 本地模式 portalocker 独占
+  `QDRANT_PATH`、SQLite 单写者，后起那色直接 `RuntimeError: Storage folder /data/qdrant is already accessed
+  by another instance` 退出。发布只能单色滚动：停旧色 → 起新色 → 健康门 → 切 nginx。
+- **健康门要看响应体**：`/api/health` 在向量库没就绪时仍返回 200，但 `status` 是 `degraded`，
+  只判 HTTP 200 会把半死实例切上线；脚本用 `status=="ok"` 判据（`release.sh` / `rollback.sh` 同源）。
+- **`deploy/active.conf` 是 bind mount 的单文件，必须原地覆盖**：`sed -i` 会换 inode，
+  容器里读到的仍是旧内容（reload 后上游没变）；脚本用 `cat 临时文件 > active.conf` 保 inode。
+- **`bash` 走哪一份要分清**：本机 PATH 上的 `bash` 是 WSL 的（`/mnt/c/...` 路径），
+  WSL 未开 docker 集成时 `docker compose` 报 `could not be found in this WSL 2 distro`；
+  跑这两个脚本用 Git Bash（`D:\软件\Git\bin\bash.exe`）。
 - **预发必须叠加覆盖层**：`deploy/compose.yml` 只放开发默认值（`LOG_LEVEL=DEBUG`、CORS 只放行 5173），
   预发要走 `-f deploy/compose.yml -f deploy/compose.staging.yml`，否则起来是 DEBUG 且 8081 被 CORS 拦。
   compose 没有单文件内按 `APP_ENV` 分支取默认值的能力，别再尝试把两者塞回一个 `environment` 块。
@@ -233,5 +246,6 @@ unzip -q sample-materials.zip -d pdfs   # 28 份 PDF + 1 个听力 MP3；PDF 合
 下一轮该做什么（按优先级）：
 
 1. 配 `LLM_BASE_URL`/`LLM_API_KEY`，把 214 页风险页的视觉解析实测出来（当前全部隔离，代码已就绪）。
-2. 用 docker 环境补齐运行态验证：起服务、`release.sh` 蓝绿切换、`rollback.sh` 回滚。
+2. 用 docker 环境补齐运行态验证：开发/预发 compose 起服务、`release.sh` 单色滚动重启、`rollback.sh` 回滚
+   （生产链路已在 2027-01-01 用 Docker Desktop 实测两发布一回滚，数据见 `CHECKLIST.md` 第 8 节）。
 3. 甲方 05–10 需要「练习 → 错误 → 掌握度」闭环，属独立一轮，不要在现有骨架上硬塞。

@@ -256,7 +256,7 @@
 | 编排 | 自研薄客户端 `llm/client.py` + 工具注册表 `llm/tools.py`（D-21 保留，05 接入按需对话时启用） | LangChain/LangGraph 依赖重且锁定抽象；当前编排只有「一次请求 → 一个结构化对象」，工具注册表当前仍只有测试覆盖、无生产调用 |
 | 鉴权 | 无（单用户本地） | 多用户需独立设计，不提前背复杂度 |
 | 运行托管 | 单镜像 + `/api/health` | 前端静态产物由 FastAPI 同源托管 |
-| 部署与 CI | Docker 多阶段单镜像 + 三份 compose（`compose.yml` 开发默认值 / `compose.staging.yml` 覆盖层 / `compose.prod.yml` 蓝绿）+ nginx 网关切上游 + GitHub Actions（复用 `scripts/quality_gate.py`，另验镜像可构建、compose 可解析） | 不引 Kubernetes 与云托管：单用户本地单机，蓝绿只需两色容器加一层反代；CI 不另写一套检查，与本地质量门同源，避免两套标准漂移 |
+| 部署与 CI | Docker 多阶段单镜像 + 三份 compose（`compose.yml` 开发默认值 / `compose.staging.yml` 覆盖层 / `compose.prod.yml` 两色服务定义）+ nginx 网关切上游 + **单色滚动重启**（停旧色 → 起新色 → 健康门 → 切流，有秒级停机）+ GitHub Actions（复用 `scripts/quality_gate.py`，另验镜像可构建、compose 可解析） | 不引 Kubernetes 与云托管：单用户本地单机，一套反代 + 两色服务定义足够滚动与回滚。**蓝绿双色并行已实测证伪**：Qdrant 本地模式用 portalocker 独占 `QDRANT_PATH`、SQLite 单写者，两色共用同一 `prod-data` 卷时后起那色启动即失败，所以不追求零停机；要并行必须先换 Qdrant 服务端模式与多写者数据库，属独立一轮。CI 不另写一套检查，与本地质量门同源，避免两套标准漂移 |
 
 ### 11.1 选型判断标准与升级触发条件
 
@@ -298,7 +298,13 @@
 - 真实课件中公式页占比高：《5.1 定积分的概念》20 页里 17 页判为风险页，本地解析只产出 3 段文本
 - 视觉模型通道已实现但未配置密钥，风险页目前仍停留在隔离状态
 - 静态发布只有界面，API 需要本地 Python 后端；云开发机时代发过的静态站随环境下线，**本机不可复现**（见 `CHECKLIST.md` 第 8 节）
-- 容器化与 CI 配置已就位，但本机无 docker：镜像构建、容器起服务、蓝绿切换与回滚**均未实测**（CI 只验证镜像能构建与 compose 能解析）
+- 发布是**单色滚动重启**而非零停机：停机窗口按实测约 5 秒（停旧色 → 起新色 → 健康门通过 → 切 nginx）。
+  蓝绿双色并行已被实测证伪（Qdrant 本地模式 portalocker 文件锁 + SQLite 单写者，两色共用同一个 `prod-data` 卷时后起那色启动失败），
+  想并行需先换 Qdrant 服务端模式与多写者数据库，不在本轮范围
+- 容器化与 CI 已在本机 Docker Desktop（29.10.2 + Compose v5.8.1）实测：两次单色滚动发布 + 一次回滚全部跑通，
+  停机各 5 秒，数据见 `CHECKLIST.md` 第 8 节；CI 仍只验证镜像能构建与 compose 能解析
+- 回滚以 `backend/storage/runtime/releases.log` 为唯一依据：只能回到上一条成功发布的 tag，
+  超过一版的回退要人工按 tag 手动补，不做多级历史选择
 - 空间画像只接受用户自述，尚未由练习结果自动回填
 - 工具注册表（`app/llm/tools.py`）按 D-21 保留、不采纳 `b14a355` 的删除：**当前仍只有测试覆盖，无生产调用**，尚未进入任何真实请求链路；真实调用方与端到端验证随 05「按需对话」启用时一并补齐（见 4.1）
 - 本机（Windows 11 + Python 3.12.10 + Node 24.18.1）在提交 `e383b8e` 上跑通过质量门与完整 01-04 链路
