@@ -265,6 +265,9 @@ unzip -q sample-materials.zip -d pdfs   # 28 份 PDF + 1 个听力 MP3；PDF 合
   在旧环境直接 `up` 会挂新卷、表现为空库，迁移方法见 `README.md`「容器化与发布」。
 - `start_preview.py` 默认只监听 `127.0.0.1`（曾是对外 `0.0.0.0`）：局域网访问要显式 `PREVIEW_HOST=0.0.0.0`，
   容器里则始终监听 `0.0.0.0`（`Dockerfile` 的 `CMD` 决定），两处不要混为一谈。
+- **本机未激活 venv 时 PATH 的 `python` 是全局解释器**：缺 `fitz` 等项目依赖，
+  `python scripts/start_preview.py` 会报 `ModuleNotFoundError: No module named 'fitz'`；
+  跑质量门、预览、脚本统一用 `.venv/Scripts/python.exe`（或先激活 `.venv`）。
 
 下一轮该做什么（按优先级）：
 

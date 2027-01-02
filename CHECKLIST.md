@@ -208,6 +208,7 @@
 - [ ] 11–13（课程报告/PPT、四六级与考证专项、配置打包迁移）：**未开工**，启动前需用户确认范围
 - [x] 练习/抽背卡的 E2E 与真实浏览器实测：已补齐（见第 7 节，`frontend/e2e/practice-panels.spec.ts`，E2E 7 条通过）
 - [x] 本轮前端验收修复（2027-01-01）：复核页固定画框 + 页面草图骨架（翻页/加载不跳高度、整页图完整可见）、智能体默认同名与独立改名（后端 `PATCH /api/spaces/{space_id}/agent` + 契约 32 路径/62 类型）、移除智能体卡片「下一步」标签、新增设置入口（深色/浅色/跟随系统、减少动效，localStorage 持久化）、重做 PDF 圆角折角图标；已提交推送 `5342889`，质量门 7/7 全绿（后端 74、前端 33、E2E 7、安全扫描 88 个文件 0 命中、2 个 assets、契约 32 路径/62 类型无漂移），远端 CI run [53156200264](https://github.com/Undefined-TSK/study-buddy/actions/runs/53156200264) 的 `quality-gate` 与 `image` 均 success
+- [x] 本轮本地大模型接入与思考策略（2027-01-02）：文本/思考 `qwen3.5:9b`、视觉 `qwen3-vl:8b-instruct`；`LLM_REASONING_EFFORT` 留空=模型默认（思考开启）、`none`=关闭并 `temperature=0`，`LLM_VISION_REASONING_EFFORT=none`；超时默认 300 秒；`start_preview.py` 默认注入本地 Ollama 参数，compose 与 `.env.example` 同步；文本与视觉本地实测见第 5、6 节；已提交推送 `0d22ccb`，质量门 7/7 全绿（后端 80 项、前端 33 项、安全扫描 88 文件 0 命中、2 assets、契约 32 路径/62 类型无漂移），远端 CI run [53249979852](https://github.com/Undefined-TSK/study-buddy/actions/runs/53249979852) 的 `quality-gate` 与 `image` 均 success；UI 六标签冻结未改；214 页全量与远程 API 未做
 - [x] 本轮动效性能修复（2027-01-01）：去掉弹窗遮罩与移动端顶栏的 `backdrop-filter`、去掉按钮/资料行悬停的 `box-shadow` 过渡，只动画合成属性；已提交推送 `4eaa0ba`，质量门 7/7 全绿（后端 74、前端 33、E2E 7、安全扫描 88 个文件 0 命中、2 个 assets、契约 32 路径/62 类型无漂移），远端 CI run [53157830327](https://github.com/Undefined-TSK/study-buddy/actions/runs/53157830327) 的 `quality-gate` 与 `image` 均 success
 
 ## 10 本机交接（2027-01-01，Windows 11）
@@ -232,3 +233,4 @@
 - [x] 本机已有 Docker Desktop 29.10.2（Linux 容器）+ Compose v5.8.1：镜像构建、容器起服务、单色滚动重启、回滚均于 2027-01-01 实测通过（数据见第 8 节）；跑 `release.sh`/`rollback.sh` 要用 Git Bash（`D:\软件\Git\bin\bash.exe`），PATH 上的 `bash` 是 WSL 的、未开 docker 集成会报 `could not be found in this WSL 2 distro`
 - [x] 本机无 `gh` 但 git 凭据可用：`b14a355`、`e383b8e` 已推送 `main`，CI 两个作业按提交记录均为 success（本轮未联网复查远端）
 - [x] 本地 Ollama 文本/思考与视觉模型均已配通并实测：未设 `LLM_BASE_URL` 时 `start_preview.py` 默认注入本地 Ollama 与 `qwen3.5:9b`/`qwen3-vl:8b-instruct`；远程 API 与 214 页全量视觉解析仍未实测
+- [x] 本地大模型接入已提交推送 `0d22ccb`，远端 CI run [53249979852](https://github.com/Undefined-TSK/study-buddy/actions/runs/53249979852) 的 `quality-gate` 与 `image` 均 success；预览已重启，`/api/health` 返回 `status=ok` 且两套向量库 `ready`（本机未激活 venv 时 PATH 的 `python` 是全局解释器，启动预览需用 `.venv/Scripts/python.exe scripts/start_preview.py`）

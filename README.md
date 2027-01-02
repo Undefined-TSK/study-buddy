@@ -146,9 +146,11 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 本地大模型已接入 Ollama：文本/思考 `qwen3.5:9b`、风险页识图 `qwen3-vl:8b-instruct`；考点归纳、05 讲解与风险页视觉解析已做本地真实模型验证，远程 API 未实测。
 UI 信息架构已冻结：当前六个顶层标签（资料/考点/计划/练习/抽背卡/画像）是未经用户确认的临时实现，不代表已确认布局；不得继续新增面板、入口或小功能，重设计以智能体对话为主入口，方案待用户确认。
 
-## 当前状态（截至 2027-01-01）
+## 当前状态（截至 2027-01-02）
 
-最新一轮动效性能修复（2027-01-01，提交 `4eaa0ba`，已推送 `origin/main`）：移除弹窗遮罩与移动端顶栏的 `backdrop-filter`，按钮与资料行悬停不再过渡 `box-shadow`（只动画 `transform` 与颜色，180ms 缓出曲线）；Playwright 帧采样弹窗开合、按钮悬停、移动端抽屉均无超过 20ms 的帧（修复前弹窗 180ms 入场动画掉 5–6 帧），质量门 7/7 全绿、E2E 7 条通过；远端 CI run [53157830327](https://github.com/Undefined-TSK/study-buddy/actions/runs/53157830327) 的 `quality-gate` 与 `image` 均 success。
+最新一轮本地大模型接入（2027-01-02，提交 `0d22ccb`，已推送 `origin/main`）：文本/思考用 `qwen3.5:9b`、风险页识图用非思考的 `qwen3-vl:8b-instruct`；新增 `LLM_MODEL`/`LLM_REASONING_EFFORT`/`LLM_VISION_MODEL`/`LLM_VISION_REASONING_EFFORT`，讲解与考点归纳默认开启思考（不固定 `temperature=0`），视觉机械转录关闭思考；`LLM_TIMEOUT_SECONDS` 默认 300；`start_preview.py` 未配 `LLM_BASE_URL` 时默认注入本地 Ollama 参数。本地实测：考点归纳 83.27 秒（4 考点、`source=llm`）、05 讲解 89.53 秒（3 段、引用命中第 6 页）、12k 字样例 105.69 秒合法 JSON；视觉合成页 8.38 秒、真实风险页 2/3 为 12.47/14.89 秒均 `status=parsed`、confidence 0.98；214 页全量与远程 API 未实测。质量门 7/7 全绿（后端 80 项、前端 33 项、安全扫描 88 文件 0 命中、2 assets、契约无漂移）；远端 CI run [53249979852](https://github.com/Undefined-TSK/study-buddy/actions/runs/53249979852) 的 `quality-gate` 与 `image` 均 success；UI 信息架构保持冻结，六标签临时实现未改。
+
+前一轮动效性能修复（2027-01-01，提交 `4eaa0ba`，已推送 `origin/main`）：移除弹窗遮罩与移动端顶栏的 `backdrop-filter`，按钮与资料行悬停不再过渡 `box-shadow`（只动画 `transform` 与颜色，180ms 缓出曲线）；Playwright 帧采样弹窗开合、按钮悬停、移动端抽屉均无超过 20ms 的帧（修复前弹窗 180ms 入场动画掉 5–6 帧），质量门 7/7 全绿、E2E 7 条通过；远端 CI run [53157830327](https://github.com/Undefined-TSK/study-buddy/actions/runs/53157830327) 的 `quality-gate` 与 `image` 均 success。
 
 前一轮前端验收修复（2027-01-01，提交 `5342889`，已推送 `origin/main`）：复核页改为固定画框 + 页面草图骨架（加载/翻页不跳高度、整页图完整可见）、智能体展示名默认与空间同名并支持独立改名（新增 `PATCH /api/spaces/{space_id}/agent`）、移除卡片「下一步」标签、新增侧栏设置入口（深浅色与减少动效，存浏览器 localStorage）、重做 PDF 圆角折角图标。远端 CI run [53156200264](https://github.com/Undefined-TSK/study-buddy/actions/runs/53156200264) 的 `quality-gate` 与 `image` 均 success。
 `python scripts/quality_gate.py` 七步全绿：后端 74 项测试、前端 33 项（9 个文件）、安全扫描 88 个文件 0 命中、契约 32 条路径 / 62 个类型无漂移；E2E 7 条通过（真实后端 + 真实解析）。
