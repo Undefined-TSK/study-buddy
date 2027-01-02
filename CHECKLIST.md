@@ -88,18 +88,19 @@
 - [x] 视觉解析适配器：渲染 → 多模态请求 → JSON Schema 校验 → 单页失败隔离
 - [x] 视觉解析接入 ingestion：成功页追加 chunk，标签 `llm-vision-structured`
 - [x] Qdrant 双集合 + FastEmbed 512 维，payload 带 `space_id`/`document_id`/页码/哈希/解析器
-- [ ] 配置真实 `LLM_BASE_URL` / `LLM_API_KEY` 后跑通风险页实测（当前无密钥）
+- [x] 本地 Ollama 视觉模型实测（2027-01-02）：合成页 8.38 秒 `status=parsed`（5 块、confidence 0.99）；真实《5.1 定积分的概念》风险页第 2 页 12.47 秒（340 字、9 块、confidence 0.98）、第 3 页 14.89 秒（494 字、9 块、confidence 0.98），公式块结构化；`qwen3-vl:8b-instruct` 在 `LLM_VISION_REASONING_EFFORT=none` 下无 reasoning 输出（probe 8.76 秒，默认采样 2.08 秒），32768 上下文下占 10GB（10%/90% CPU/GPU）；未跑 214 页全量，远程 API 未实测
 - [x] 包内 28 份 PDF 批量探针真跑（本轮实测，28 份 0 失败）：329 页 / 11,767 段落 / 217 表格块 → 226 个切片段，全程 20.25 秒；页状态 `ready_text` 111（33.7%）、`needs_advanced_parse` 214、`needs_ocr` 4、`blank` 0
 - [x] 素材来源固定为 Release `materials-v1`（`sample-materials.zip`，35,305,117 字节，下载实测 200），不入仓库；包内是 28 份 PDF + 1 个听力 MP3，PDF 合计 23.4 MB，35.3 MB 是含音频的整包
 - [x] 切片段产出分布（口径：按「该文档是否产出 ≥1 个切片段」计，不等于「整份可用」）：28 份中 9 份有切片段、19 份为 0，其中 17 份是试卷/答案的全页坏字符超阈或扫描件；有产出的也多为零散页，只有《1元四六级资料包》88/97 页、《四级模拟1试题》8/8 页接近整份可用
 - [x] 风险主因定量（本轮实测页数）：`bad_character_ratio_exceeded` 202 页、`private_use_area` 198 页、`unreliable_table_structure` 32 页，另有 `replacement_character` 15 页、`insufficient_visible_text` 4 页（答题卡）；同页可命中多条原因，故合计大于 329 页
-- [x] 结论：单靠本地解析覆盖不了真实素材，视觉模型通道是必需项；未配密钥前这些页保持隔离，不入检索
+- [x] 结论：单靠本地解析覆盖不了真实素材，视觉模型通道是必需项；未配置模型时这些页保持隔离、不入检索；本机未配置 `LLM_BASE_URL` 时 `start_preview.py` 默认注入本地 Ollama 文本与视觉模型参数
 
 ## 6 考点 / 计划 / 画像
 
 - [x] 本地启发式归纳：真实课件产出 8 条考点，页码与摘录齐全；该条数是**无密钥下的启发式候选**（章节号、编号标题、定理/定义行命中），有噪声，不等于人工标注的正确考点数
 - [x] 重复分析幂等：第二次 `created=0`
 - [x] 大模型归纳通道：结构化输出 + 失败自动回退本地并记录原因
+- [x] 本地大模型归纳实测（2027-01-02）：`qwen3.5:9b` 默认思考 + `OLLAMA_CONTEXT_LENGTH=32768`，6 段分页样例考点分析 83.27 秒（`source=llm`、4 个考点、`warnings=[]`），12k 字长样例 105.69 秒输出合法 JSON 5 个考点；默认思考 probe 20.84 秒（2934 字推理）、`reasoning_effort=none` probe 0.98 秒；临时库运行，不污染真实数据
 - [x] 计划生成：7 天 21 条任务，考点不足时明确提示重复策略
 - [x] 计划幂等：同参数二次生成 `created=0`
 - [x] 跨空间任务访问被 404 `STUDY_TASK_NOT_FOUND` 拦截
@@ -108,6 +109,7 @@
 
 - [x] 迁移 `0004_practice_chain` 新增 5 张表：`practice_sessions` / `practice_items` / `error_records` / `topic_mastery` / `review_cards`，全部带 `space_id` 外键级联；迁移测试 3 项通过
 - [x] 05 讲透考点（本地摘录式通道）：无出处 / 未配模型时明确 `warnings`，资料不足不编造；`test_explain_citations_hit_pages_and_flag_missing_source` 断言引用页码命中与无出处提示
+- [x] 05 大模型讲解实测（2027-01-02）：本地 `qwen3.5:9b` 返回 3 段（是什么 / 为什么 / 怎么用），citation 命中第 6 页原文，`warnings=[]`，耗时 89.53 秒；`_llm_sections` 仍缺单元测试与远程 API 验证
 - [x] 06 讲题私教：确定性状态机，前两轮不暴露答案（`hide_answer`），连续两次卡住才揭示完整解答并存 `concept` 错题，答对后结束写 `finished` 并重算掌握度；2 项测试覆盖
 - [x] 07 高数验算：安全 AST 数值求值器（四则、`//`、`%`、`^`/`**`、常用函数与 `pi/e`，带范围上限）；固定 10 题样本（5 错算 + 5 正确）定位准确率 **10/10**（一致率 100%）；符号/方程/证明/复数中间结果返回 422 `UNSUPPORTED_EXPRESSION` 且不写错题；结果不符的 200 响应才记 `calculation` 错题
 - [x] 08 错题本：判错自动进 `error_records`，同源同类型合并 `occurrence_count`，重练答对转 `resolved`，失败整笔回滚；`test_error_book_records_merges_resolves_and_rolls_back` 覆盖
@@ -115,22 +117,22 @@
 - [x] 10 互动抽背卡：从考点生成正反面卡片，`(space_id, front)` 去重；自评记得/忘记只更新 `due_on`/`interval_days`/`lapses`，`topic_mastery` 不变（D-15 断言通过）；`test_flashcards_schedule_reviews_without_touching_mastery` 覆盖
 - [x] 前端练习/抽背卡面板接线：`api.ts` 新增 14 个方法（练习会话创建/提交两个后端路由保留在契约中，前端未用故不封装）、`types.ts` 增补类型别名，组件测试 `PracticePanel.test.tsx`（6 项）与 `FlashcardsPanel.test.tsx`（2 项）
 - [x] 独立复核修订（2027-01-01）：修掉提交接口 `resolved_errors` 恒为 0、验算复数中间结果 500/误判、空讲题会话结束写 0/0 掌握度、练习提交未限制会话类型、验算写入未包在事务 try 内、显式空 `topic_ids` 误报无考点、抽背卡待复习数最多显示 100、切换考点未结束讲题会话 8 处；前端删除未使用的两个 `api.ts` 方法；补 4 项回归测试（后端 2、前端 1 新增 + 断言加强 1）
-- [ ] 05–10 的模型增强（真实 LLM 讲解、自由对话、工具注册表接入生产请求）与真实密钥实测：**未做**，当前为本地确定性通道；其中 05 的 `_llm_sections` 模型分支尚未有测试覆盖
+- [ ] 06–10 的模型增强（自由对话、工具注册表接入生产请求）、05 的 `_llm_sections` 单元测试与远程 API 实测：**未做**，06–10 仍为本地确定性通道；05 的模型讲解分支已用本地 `qwen3.5:9b` 实测通过（见上条）
 
 ## 7 测试
 
-- [x] `pytest` 74 项全部通过（2027-01-01 Windows 11 + Python 3.12 复跑；含 `test_practice.py` 10 项覆盖 05–10、空间隔离与复核回归、风险页详情接口回归，以及 Agent 独立改名回归 `test_agent_rename_is_independent_and_survives_space_rename`）
+- [x] `pytest` 80 项全部通过（2027-01-02 Windows 11 + Python 3.12 复跑；含 `test_practice.py` 10 项覆盖 05–10、空间隔离与复核回归、风险页详情接口回归、Agent 独立改名回归，以及本轮新增的模型/思考策略/视觉模型配置回归）
 - [x] 导入健康检查 2 项：模块导入、类体注解不得被同名方法遮蔽（正反向验证，移除修复后能抓到 5 处）
 - [x] 契约测试 3 项（快照、路由、类型漂移）
 - [x] 迁移测试 3 项（顺序幂等、篡改拦截、老库升级）
 - [x] SQLite 连接测试 2 项（WAL/busy_timeout/外键生效、重连仍生效）
 - [x] 全局 500 处理器 1 项（错误信封 + 堆栈落日志）
 - [x] 集成测试：唯一冲突、分页、级联删除、空间隔离、状态流转
-- [x] LLM 客户端 5 项（结构化输出、schema 降级、非法 JSON、服务端 5xx、未配置）
-- [x] 工具注册表 5 项，全部行为断言（重复注册与未知工具被拒、检索真跑一次命中限定在当前空间、考点只返回当前空间、模型自带 `space_id` 被 403 拒绝、注入空间不存在被 404 拒绝）；嵌入侧 2 项（`embed_query` 走 `TextEmbedding.embed`、维度不符报错）
-- [x] 视觉解析 7 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错）
+- [x] LLM 客户端 10 项（结构化输出、schema 降级、非法 JSON、服务端 5xx、未配置、文本模型与 `reasoning_effort=none` 采样、按调用覆盖、思考开启时沿用模型默认温度、未配置时不传 `reasoning_effort`/`temperature`、环境变量模型配置）
+- [x] 工具注册表 6 项，全部行为断言（重复注册与未知工具被拒、检索真跑一次命中限定在当前空间、考点只返回当前空间、模型自带 `space_id` 被 403 拒绝、注入空间不存在被 404 拒绝、缺嵌入/向量库报 503）；嵌入侧 2 项（`embed_query` 走 `TextEmbedding.embed`、维度不符报错）
+- [x] 视觉解析 8 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错、独立视觉模型配置与关闭）
 - [x] lint 基线钉在 `backend/pyproject.toml`：`ruff check app tests` 全绿（E/F/I/UP/B/SIM/RUF，豁免 B008 与迁移文件 E501）
-- [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；本轮复跑 7/7 全绿（退出码 0，契约无漂移）
+- [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；2027-01-02 本轮复跑 7/7 全绿（退出码 0，后端 80 项、前端 33 项、扫描 88 个文件 0 命中、2 个 assets、契约无漂移）
 - [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 88 个文件 0 命中
 - [x] 前端组件测试 33 例 / 9 文件（`vitest` + jsdom + `@testing-library/react`）：六面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验、待复核页查看器（草图骨架/翻页/键盘/失败重试/空态）、智能体默认同名与独立改名、设置切换主题/减少动效并持久化、练习闭环（讲透/讲题/验算/错题重练/模拟卷/切换考点收口会话）与抽背卡自评；重复文案用 `within` 按行收窄（2027-01-01 本机 `npm run test` 全绿）
 - [x] Playwright E2E 7 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`；2027-01-01 补齐练习/抽背卡与新验收修复后复跑 7 passed）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒，校验 PDF 文档形与折角 SVG）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环、智能体默认同名与独立改名且刷新保持、设置切换深色/减少动效且刷新保持、练习面板闭环（讲透/讲题/验算/错题重练/模拟卷）、抽背卡生成/翻面自评/刷新持久化；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
@@ -192,7 +194,7 @@
 - [x] 步骤 6：质量门、CI 模板、Dockerfile、compose、单色滚动重启与回滚脚本
 - [x] 推仓库并在远端真跑一次 CI
 - [x] 步骤 7 前半：包内 28 份 PDF 批量探针（本轮真跑，结论见第 5 节）
-- [ ] 步骤 7 后半：视觉模型实测（无端点，标记未验证）
+- [x] 步骤 7 后半：视觉模型实测（2027-01-02，本地 `qwen3-vl:8b-instruct` 合成页 + 真实风险页 2/3 均解析成功，见第 5 节；214 页全量与远程 API 仍未做）
 - [~] 步骤 8：深浅色模式与减少动效已提供设置入口并可持久化（见第 4 节）；间距刻度统一仍留待独立设计轮次
 - [x] 文档版本统一到 0.6 并补日期（2027-01-01）：`AGENTS.md` / `PRD.md` / `CHECKLIST.md` / `README.md`
 - [x] 本轮两项改动已完成、实测并提交推送：文档 `67c2940`、后端 `e8d0fb4`、前端 `5ed8db5`，当时 `origin/main` 同步到 `a874f0f`；对应空间深链接（第 4 节）与工具注册表恢复（第 3、7 节）
@@ -229,4 +231,4 @@
 - [x] `.gitattributes` 钉死 `eol=lf` 并给契约生成器加换行归一化，修掉 Windows 上 `core.autocrlf` 导致的契约测试误报
 - [x] 本机已有 Docker Desktop 29.10.2（Linux 容器）+ Compose v5.8.1：镜像构建、容器起服务、单色滚动重启、回滚均于 2027-01-01 实测通过（数据见第 8 节）；跑 `release.sh`/`rollback.sh` 要用 Git Bash（`D:\软件\Git\bin\bash.exe`），PATH 上的 `bash` 是 WSL 的、未开 docker 集成会报 `could not be found in this WSL 2 distro`
 - [x] 本机无 `gh` 但 git 凭据可用：`b14a355`、`e383b8e` 已推送 `main`，CI 两个作业按提交记录均为 success（本轮未联网复查远端）
-- [ ] 视觉模型（`LLM_BASE_URL`/`LLM_API_KEY`）仍未配置，风险页依旧隔离
+- [x] 本地 Ollama 文本/思考与视觉模型均已配通并实测：未设 `LLM_BASE_URL` 时 `start_preview.py` 默认注入本地 Ollama 与 `qwen3.5:9b`/`qwen3-vl:8b-instruct`；远程 API 与 214 页全量视觉解析仍未实测

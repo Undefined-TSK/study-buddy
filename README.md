@@ -54,6 +54,22 @@ python scripts/start_preview.py   # http://127.0.0.1:5173（FastAPI 同源托管
 | 改契约 | `python scripts/export_contract.py` → `npm run contract`（在 `frontend/` 下） |
 | 安全扫描 | `python scripts/security_scan.py` |
 
+## 本地大模型（Ollama）
+
+本机默认走 Ollama 的 OpenAI 兼容端点，不引入额外 SDK；远程 API 后续只需覆盖环境变量。
+
+```bash
+ollama pull qwen3.5:9b             # 文本与思考模型（6.55GB）
+ollama pull qwen3-vl:8b-instruct   # 风险页识图模型（6.19GB，非思考版本）
+python scripts/start_preview.py
+```
+
+- 本机需给 Ollama 设置 `OLLAMA_CONTEXT_LENGTH=32768` 并重启 Ollama（默认 4096 会把 Qwen3.5 的思考 + JSON 输出挤空）。
+- 未设置 `LLM_BASE_URL` 时，`start_preview.py` 默认注入 `http://127.0.0.1:11434/v1`、`LLM_MODEL=qwen3.5:9b`、`LLM_VISION_MODEL=qwen3-vl:8b-instruct`，并给视觉转录加 `LLM_VISION_REASONING_EFFORT=none`；`LLM_API_KEY=ollama` 只是本地占位。
+- 思考策略：讲解与考点归纳默认开启思考（`LLM_REASONING_EFFORT` 留空，Qwen3.5 默认思考，开启思考时不传 `temperature`，避免温度 0 导致思考不收敛）；视觉转录是机械识图，使用非思考的 `qwen3-vl:8b-instruct`（Ollama 的 `qwen3-vl:8b` 实际指向 thinking 版本，`none`/`think:false` 都关不掉）；远程 API 可用 `LLM_REASONING_EFFORT` / `LLM_VISION_REASONING_EFFORT` 覆盖或置 `none` 关闭。
+- `LLM_TIMEOUT_SECONDS` 默认 300（本地思考单次实测 80–110 秒，不要低于 180 秒）；本地实测数据见 `CHECKLIST.md`。
+- 不把真实密钥写进仓库 `.env`（安全扫描会拦）；配置只从环境变量读取，`.env.example` 只做字段说明。
+
 ## 前端测试
 
 两层，分工明确：组件测试用 mock 接口验证渲染与状态分支，E2E 打真实后端验证主路径能跑通。
@@ -126,8 +142,9 @@ docker run --rm -v study-buddy-dev_dev-data:/from -v study-buddy-dev_app-data:/t
 
 ## 当前边界
 
-已实现课程 01–10：资料入库、考点归纳、每日清单、空间画像，以及练习 → 错误 → 掌握度闭环上的 05 讲透考点、06 1v1 讲题私教、07 高数验算、08 错题本、09 自制模拟卷、10 互动抽背卡（当前为本地确定性通道，05 可选接大模型）。11–13 属下一轮候选区（口径见 `PRD.md` 6.2），14 助教检查是线下服务，不进入本应用。
-视觉模型通道已实现，但未配置 `LLM_BASE_URL`/`LLM_API_KEY`，风险页仍隔离；05 的模型讲解同样未做真实密钥实测。
+已实现课程 01–10：资料入库、考点归纳、每日清单、空间画像，以及练习 → 错误 → 掌握度闭环上的 05 讲透考点、06 1v1 讲题私教、07 高数验算、08 错题本、09 自制模拟卷、10 互动抽背卡（06–10 为本地确定性通道，05 可选接大模型）。11–13 属下一轮候选区（口径见 `PRD.md` 6.2），14 助教检查是线下服务，不进入本应用。
+本地大模型已接入 Ollama：文本/思考 `qwen3.5:9b`、风险页识图 `qwen3-vl:8b-instruct`；考点归纳、05 讲解与风险页视觉解析已做本地真实模型验证，远程 API 未实测。
+UI 信息架构已冻结：当前六个顶层标签（资料/考点/计划/练习/抽背卡/画像）是未经用户确认的临时实现，不代表已确认布局；不得继续新增面板、入口或小功能，重设计以智能体对话为主入口，方案待用户确认。
 
 ## 当前状态（截至 2027-01-01）
 

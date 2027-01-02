@@ -47,6 +47,12 @@ def main() -> int:
 
     env = os.environ.copy()
     env.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
+    if not env.get("LLM_BASE_URL"):
+        env.setdefault("LLM_BASE_URL", "http://127.0.0.1:11434/v1")
+        env.setdefault("LLM_API_KEY", "ollama")
+        env.setdefault("LLM_MODEL", "qwen3.5:9b")
+        env.setdefault("LLM_VISION_MODEL", "qwen3-vl:8b-instruct")
+        env.setdefault("LLM_VISION_REASONING_EFFORT", "none")
     log_path = STORAGE / "logs" / "preview.log"
     options: dict = {
         "cwd": BACKEND,

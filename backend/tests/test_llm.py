@@ -93,6 +93,98 @@ def test_missing_configuration_raises_not_configured():
     assert LlmClient.maybe_from_settings(settings) is None
 
 
+def test_text_client_uses_text_model_and_reasoning_effort():
+    captured: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(request.content))
+        return ok_body({"answer": "ok"})
+
+    settings = Settings(
+        llm_base_url="http://127.0.0.1:11434/v1",
+        llm_api_key="ollama",
+        llm_model="qwen3.5:9b",
+        llm_reasoning_effort="none",
+        llm_vision_model="qwen3-vl:8b-instruct",
+    )
+    client = LlmClient.from_settings(settings)
+    client.transport = httpx.MockTransport(handler)
+    assert client.model == "qwen3.5:9b"
+
+    result = client.complete_json(system="sys", user="hi", schema=SCHEMA)
+
+    assert result == {"answer": "ok"}
+    assert captured[0]["model"] == "qwen3.5:9b"
+    assert captured[0]["reasoning_effort"] == "none"
+    assert captured[0]["temperature"] == 0
+
+
+def test_per_call_reasoning_effort_overrides_client_default():
+    captured: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(request.content))
+        return ok_body({"answer": "ok"})
+
+    settings = Settings(
+        llm_base_url="http://127.0.0.1:11434/v1",
+        llm_api_key="ollama",
+        llm_reasoning_effort="high",
+    )
+    client = LlmClient.from_settings(settings)
+    client.transport = httpx.MockTransport(handler)
+    client.complete_json(
+        system="sys", user="hi", schema=SCHEMA, reasoning_effort="none"
+    )
+    assert captured[0]["reasoning_effort"] == "none"
+    assert captured[0]["temperature"] == 0
+
+
+def test_thinking_enabled_leaves_temperature_to_model_default():
+    captured: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(request.content))
+        return ok_body({"answer": "ok"})
+
+    settings = Settings(
+        llm_base_url="http://127.0.0.1:11434/v1",
+        llm_api_key="ollama",
+        llm_reasoning_effort="high",
+    )
+    client = LlmClient.from_settings(settings)
+    client.transport = httpx.MockTransport(handler)
+    client.complete_json(system="sys", user="hi", schema=SCHEMA)
+    assert captured[0]["reasoning_effort"] == "high"
+    assert "temperature" not in captured[0]
+
+
+def test_reasoning_effort_omitted_when_not_configured():
+    captured: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(json.loads(request.content))
+        return ok_body({"answer": "ok"})
+
+    client = make_client(handler)
+    client.complete_json(system="sys", user="hi", schema=SCHEMA)
+
+    assert "reasoning_effort" not in captured[0]
+    assert "temperature" not in captured[0]
+
+
+def test_llm_model_config_reads_environment(monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "qwen3.5:9b")
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "none")
+    monkeypatch.setenv("LLM_VISION_MODEL", "qwen3-vl:8b-instruct")
+    monkeypatch.setenv("LLM_VISION_REASONING_EFFORT", "none")
+    settings = Settings()
+    assert settings.llm_model == "qwen3.5:9b"
+    assert settings.llm_reasoning_effort == "none"
+    assert settings.llm_vision_model == "qwen3-vl:8b-instruct"
+    assert settings.llm_vision_reasoning_effort == "none"
+
+
 def test_tool_registry_rejects_duplicates_and_unknown_calls():
     registry = ToolRegistry()
     from app.llm.tools import ToolSpec

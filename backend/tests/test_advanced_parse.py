@@ -178,6 +178,31 @@ def test_build_advanced_parser_requires_configuration():
         Settings(llm_base_url="https://llm.example.test/v1", llm_api_key="k")
     )
     assert isinstance(parser, VisionAdvancedParser)
+    assert parser.client.model == "qwen3-vl:8b-instruct"
+
+
+def test_build_advanced_parser_uses_vision_model_and_can_be_disabled():
+    parser = build_advanced_parser(
+        Settings(
+            llm_base_url="http://127.0.0.1:11434/v1",
+            llm_api_key="ollama",
+            llm_model="qwen3.5:9b",
+            llm_vision_model="qwen3-vl:8b-instruct",
+            llm_vision_reasoning_effort="none",
+        )
+    )
+    assert parser is not None
+    assert parser.client.model == "qwen3-vl:8b-instruct"
+    assert parser.client.reasoning_effort == "none"
+
+    disabled = build_advanced_parser(
+        Settings(
+            llm_base_url="http://127.0.0.1:11434/v1",
+            llm_api_key="ollama",
+            llm_vision_model="",
+        )
+    )
+    assert disabled is None
 
 
 def test_vision_parser_ignores_out_of_range_pages(tmp_path: Path):

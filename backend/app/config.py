@@ -94,11 +94,20 @@ class Settings:
     )
     llm_base_url: str | None = field(default_factory=lambda: os.getenv("LLM_BASE_URL"))
     llm_api_key: str | None = field(default_factory=lambda: os.getenv("LLM_API_KEY"))
+    llm_model: str = field(
+        default_factory=lambda: os.getenv("LLM_MODEL", "qwen3.5:9b")
+    )
+    llm_reasoning_effort: str | None = field(
+        default_factory=lambda: os.getenv("LLM_REASONING_EFFORT") or None
+    )
     llm_vision_model: str = field(
-        default_factory=lambda: os.getenv("LLM_VISION_MODEL", "qwen-vl-max")
+        default_factory=lambda: os.getenv("LLM_VISION_MODEL", "qwen3-vl:8b-instruct")
+    )
+    llm_vision_reasoning_effort: str | None = field(
+        default_factory=lambda: os.getenv("LLM_VISION_REASONING_EFFORT") or None
     )
     llm_timeout_seconds: int = field(
-        default_factory=lambda: _env_int("LLM_TIMEOUT_SECONDS", 60)
+        default_factory=lambda: _env_int("LLM_TIMEOUT_SECONDS", 300)
     )
 
     def __post_init__(self) -> None:

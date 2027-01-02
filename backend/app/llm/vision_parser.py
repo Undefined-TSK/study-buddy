@@ -140,7 +140,15 @@ class VisionAdvancedParser:
 
 
 def build_advanced_parser(settings: Settings) -> VisionAdvancedParser | None:
-    client = LlmClient.maybe_from_settings(settings)
-    if client is None:
+    if not settings.llm_vision_model:
         return None
+    if not settings.llm_base_url or not settings.llm_api_key:
+        return None
+    client = LlmClient(
+        base_url=settings.llm_base_url.rstrip("/"),
+        api_key=settings.llm_api_key,
+        model=settings.llm_vision_model,
+        timeout_seconds=settings.llm_timeout_seconds,
+        reasoning_effort=settings.llm_vision_reasoning_effort,
+    )
     return VisionAdvancedParser(client=client)

@@ -65,6 +65,13 @@ PDF 解析 PyMuPDF + 质量闸门，复杂版面走 `AdvancedParser`；
 
 不引入 LangChain / LangGraph：编排需求只有「一次请求 → 一个结构化对象」，
 自研薄客户端 [client.py](backend/app/llm/client.py) 足够，且不锁死模型厂商。
+本地大模型走 Ollama 的 OpenAI 兼容端点：文本与思考用 `qwen3.5:9b`，风险页识图用独立的
+`qwen3-vl:8b-instruct`（非思考专用识图版本；Ollama 的 `qwen3-vl:8b` 实际与 thinking 版本同一 digest，
+`reasoning_effort=none`/`think:false` 无法关闭其思考）；讲解与考点归纳默认开启思考（`LLM_REASONING_EFFORT` 留空），
+视觉机械转录用非思考模型并设 `LLM_VISION_REASONING_EFFORT=none`，配置全部从环境变量读取。`start_preview.py` 在未配置
+`LLM_BASE_URL` 时默认注入本地 Ollama 参数，远程 API 只需覆盖环境变量。
+本地 Ollama 运行需设置 `OLLAMA_CONTEXT_LENGTH=32768`（否则默认 4096 会把 qwen3.5 的思考与 JSON 输出挤空）；
+文本思考开启时不可强设 `temperature=0`（Qwen3.5 会反复思考不收敛），只有关闭思考时才设 0。
 新增依赖前先问：标准库或已有封装能否满足？能则不加。
 
 ## 2 分层与目录
@@ -151,6 +158,8 @@ CI（`.github/workflows/ci.yml`）调用的就是这份脚本，禁止另立一�
 考点归纳、每日复习清单、空间画像、练习→错误→掌握度数据链（迁移 `0004_practice_chain`）与能力 05–10：
 讲透考点、1v1 讲题私教、高数验算、错题本、自制模拟卷、互动抽背卡（当前为本地确定性通道，05 可选接大模型）、
 界面设置（深色模式与减少动效，仅存当前浏览器）。
+UI 信息架构已冻结：当前六个顶层标签（资料/考点/计划/练习/抽背卡/画像）是未经用户确认的临时实现，
+不代表已确认布局；不得继续新增面板、入口或小功能，重设计以智能体对话为主入口，先与用户确认方案。
 未实现（候选，不得擅自开工）：11–13（课程报告/PPT、四六级与考证专项、配置打包迁移）、
 多用户登录、公网部署。
 
@@ -186,11 +195,11 @@ python scripts/start_preview.py                           # http://127.0.0.1:517
   （`start_preview.py` 已默认设置；手动起 uvicorn 要自己设）。
 
 已实测两次：Python 3.12 干净克隆下质量门全绿；Windows 11 本机
-跑通「解析 3 页 → 3 条向量 → 9 条考点 → 21 条任务」，当前测试后端 74 项、前端 33 项、E2E 7 条通过（2027-01-01）。
+跑通「解析 3 页 → 3 条向量 → 9 条考点 → 21 条任务」，当前测试后端 80 项、前端 33 项、E2E 7 条（2027-01-02 质量门；E2E 为 2027-01-01 记录，本轮未复跑）。
 仓库不含 `.venv`、`storage/`、`frontend/dist`，也不含任何样本文档与数据库——
 新环境是空库，首次启动自动建表；首次上传 PDF 才会下载嵌入模型（走 `HF_ENDPOINT` 镜像）。
 
-> 动代码前先看 `CHECKLIST.md` 第 4、7、9、10 节：本轮验收修复（复核页固定画框与页面草图骨架、智能体默认同名/独立改名、移除「下一步」标签、设置入口与深色/减少动效持久化、重做 PDF 折角图标）已提交推送并实测；质量门 7/7 全绿，后端 74 项、前端 33 项、E2E 7 条通过，契约 32 路径 / 62 类型无漂移；工具注册表仍无生产调用方。
+> 动代码前先看 `CHECKLIST.md` 第 4、7、9、10 节：本轮验收修复（复核页固定画框与页面草图骨架、智能体默认同名/独立改名、移除「下一步」标签、设置入口与深色/减少动效持久化、重做 PDF 折角图标）已提交推送并实测；质量门 7/7 全绿，后端 80 项、前端 33 项、契约 32 路径 / 62 类型无漂移；工具注册表仍无生产调用方。本地大模型已切到 `qwen3.5:9b`（文本/思考）+ `qwen3-vl:8b-instruct`（识图），并用真实 Ollama 实测考点归纳、05 讲解与风险页视觉解析；214 页全量与远程 API 未实测；UI 信息架构已冻结，当前六标签是未经用户确认的临时实现。
 
 测试素材走 GitHub Release，不入仓库；本机没有 `gh`，用直链下载（Windows 自带 `curl.exe`）：
 
@@ -223,6 +232,15 @@ unzip -q sample-materials.zip -d pdfs   # 28 份 PDF + 1 个听力 MP3；PDF 合
   （实测阿里云 `-i https://mirrors.aliyun.com/pypi/simple/` 可用）；
   HuggingFace 直连会 `CERTIFICATE_VERIFY_FAILED`，嵌入模型必须走 `HF_ENDPOINT=https://hf-mirror.com`
   （`start_preview.py` 已默认设置）。
+- **Ollama 上下文**：默认 4096 会把 qwen3.5 的思考与 JSON 输出挤空；本机 Windows 用户环境变量设
+  `OLLAMA_CONTEXT_LENGTH=32768` 并重启 Ollama 才够用（12k 字考点样例稳定输出需要；32k 下 qwen3.5
+  约 6.6GB、100% GPU）。改完必须确认 `ollama ps` 的 CONTEXT 显示 32768。
+- **思考模式采样**：qwen3.5 开启思考时不能强设 `temperature=0`（会反复思考不收敛直至超时），
+  客户端只在 `reasoning_effort=="none"` 时设 0，开启思考时沿用模型默认采样；
+  `qwen3.5` 对 `low/medium/high` 无分级效果，只有 `none` 关闭思考。
+- **视觉模型标签**：Ollama 的 `qwen3-vl:8b` 实际与 `qwen3-vl:8b-thinking` 同 digest，
+  `reasoning_effort=none` 与 `think:false` 都关不掉思考；机械识图必须用 `qwen3-vl:8b-instruct`。
+- **Ollama 拉取慢**：本机走官方 registry 约 2–9 MB/s，5GB 级模型需十几分钟；卡住时停掉后台任务重跑 `ollama pull` 可续传。
 - 迁移文件只增不改，改历史迁移会启动即报错（校验和不匹配）。
 - **蓝绿并行不可行（实测证伪，别再试）**：两色共用 `prod-data` 卷，Qdrant 本地模式 portalocker 独占
   `QDRANT_PATH`、SQLite 单写者，后起那色直接 `RuntimeError: Storage folder /data/qdrant is already accessed
@@ -250,6 +268,6 @@ unzip -q sample-materials.zip -d pdfs   # 28 份 PDF + 1 个听力 MP3；PDF 合
 
 下一轮该做什么（按优先级）：
 
-1. 配 `LLM_BASE_URL`/`LLM_API_KEY`，把 214 页风险页的视觉解析与 05 的模型讲解实测出来（当前均未联网验证）。
+1. 配远程 `LLM_BASE_URL`/`LLM_API_KEY` 做远程 API 实测，并跑 214 页风险页全量视觉解析（本地 Ollama `qwen3.5:9b` 文本/思考、`qwen3-vl:8b-instruct` 视觉已用合成页与真实风险页 2/3 实测通过，见 `CHECKLIST.md` 第 5 节；全量与远程未做）。
 2. 11–13（报告/PPT、四六级/考证、配置打包迁移）与多用户/公网部署均未开工，启动前先与用户确认范围；
    05–10 的模型增强（如自由对话、工具注册表接入）同样需先确认。

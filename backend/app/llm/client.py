@@ -24,6 +24,7 @@ class LlmClient:
     api_key: str
     model: str
     timeout_seconds: int = 60
+    reasoning_effort: str | None = None
     transport: httpx.BaseTransport | None = None
 
     @classmethod
@@ -33,8 +34,9 @@ class LlmClient:
         return cls(
             base_url=settings.llm_base_url.rstrip("/"),
             api_key=settings.llm_api_key,
-            model=model or settings.llm_vision_model,
+            model=model or settings.llm_model,
             timeout_seconds=settings.llm_timeout_seconds,
+            reasoning_effort=settings.llm_reasoning_effort,
         )
 
     @classmethod
@@ -53,10 +55,10 @@ class LlmClient:
         schema: dict[str, Any],
         schema_name: str = "result",
         model: str | None = None,
+        reasoning_effort: str | None = None,
     ) -> dict[str, Any]:
         payload = {
             "model": model or self.model,
-            "temperature": 0,
             "messages": [_message("system", system), _message("user", user)],
             "response_format": {
                 "type": "json_schema",
@@ -67,6 +69,17 @@ class LlmClient:
                 },
             },
         }
+        effort = (
+            reasoning_effort
+            if reasoning_effort is not None
+            else self.reasoning_effort
+        )
+        if effort:
+            payload["reasoning_effort"] = effort
+        if effort == "none":
+            # 关闭思考时用确定性采样；开启思考时沿用模型默认采样（Qwen3.5 默认温度 1，
+            # 强设 0 会反复思考不收敛）。
+            payload["temperature"] = 0
         try:
             content = self._post(payload)
         except _UnsupportedResponseFormat:
