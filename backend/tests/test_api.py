@@ -250,6 +250,7 @@ def test_delete_while_parsing_cancels_worker_without_residue(
 ):
     started = threading.Event()
     release = threading.Event()
+    worker_done = threading.Event()
     holder: dict = {}
 
     def blocking_ingest(path, space_id, document_id, **kwargs):
@@ -275,6 +276,7 @@ def test_delete_while_parsing_cancels_worker_without_residue(
                     raise IngestionCancelled()
         finally:
             release.set()
+            worker_done.set()
         return {
             "status": "ready",
             "page_count": 1,
@@ -304,6 +306,7 @@ def test_delete_while_parsing_cancels_worker_without_residue(
         finally:
             release.set()
         assert response.status_code == 204
+        assert worker_done.wait(5), "后台解析未退出"
 
         parsed_dir = tmp_path / "storage" / "parsed" / document["id"]
         space_directory = tmp_path / "storage" / "spaces" / space["id"]
