@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
   AlertCircle,
-  BookOpen,
   ChevronRight,
   FileText,
   FolderOpen,
@@ -13,6 +12,24 @@ import {
   X,
 } from "lucide-react";
 import type { Space } from "../types";
+
+function BrandGlyph({ size = 23 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path
+        d="M6.5 9.8c3.2-.8 6.4 0 9.5 2.1 3.1-2.1 6.3-2.9 9.5-2.1v11.4c-3.2-.6-6.4.2-9.5 2.3-3.1-2.1-6.3-2.9-9.5-2.3V9.8Z"
+        fill="currentColor"
+      />
+      <path d="M16 11.9v11.6" stroke="var(--ink)" strokeWidth="1.3" strokeLinecap="round" />
+      <path
+        d="M25 13.5h-6.2a1.8 1.8 0 0 0-1.8 1.8v2.8a1.8 1.8 0 0 0 1.8 1.8h2l2 1.6v-1.6h2.2a1.8 1.8 0 0 0 1.8-1.8v-2.8a1.8 1.8 0 0 0-1.8-1.8Z"
+        fill="var(--accent)"
+        stroke="currentColor"
+        strokeWidth="1"
+      />
+    </svg>
+  );
+}
 
 interface AppShellProps {
   spaces: Space[];
@@ -83,10 +100,10 @@ export function AppShell({
         aria-label="学习空间导航"
       >
         <div className="brand-row">
-          <div className="brand-mark" aria-hidden="true"><BookOpen size={23} /></div>
+          <div className="brand-mark" aria-hidden="true"><BrandGlyph /></div>
           <div className="brand-copy">
-            <strong>AI 学习空间</strong>
-            <span>课程资料与复习</span>
+            <strong>Study Buddy</strong>
+            <span>你的学习搭子</span>
           </div>
           <button
             type="button"
@@ -186,7 +203,7 @@ export function AppShell({
           >
             <Menu size={22} aria-hidden="true" />
           </button>
-          <div className="mobile-brand"><BookOpen size={19} aria-hidden="true" />AI 学习空间</div>
+          <div className="mobile-brand"><BrandGlyph size={19} />Study Buddy</div>
           <button type="button" className="icon-button" aria-label="新建空间" onClick={createSpace}>
             <Plus size={21} aria-hidden="true" />
           </button>

@@ -7,6 +7,7 @@
 """
 
 import base64
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -73,11 +74,16 @@ class VisionAdvancedParser:
     min_confidence: float = 0.35
 
     def parse_pages(
-        self, pdf_path: Path, page_numbers: list[int]
+        self,
+        pdf_path: Path,
+        page_numbers: list[int],
+        should_cancel: Callable[[], bool] | None = None,
     ) -> dict[int, dict[str, Any]]:
         results: dict[int, dict[str, Any]] = {}
         with fitz.open(pdf_path) as document:
             for page_number in page_numbers:
+                if should_cancel is not None and should_cancel():
+                    break
                 if not 1 <= page_number <= document.page_count:
                     continue
                 page = document.load_page(page_number - 1)

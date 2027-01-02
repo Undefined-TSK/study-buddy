@@ -1,6 +1,6 @@
 # 工程清单
 
-> 版本 0.6 ｜ 2027-01-01
+> 版本 0.6 ｜ 2027-01-02
 > 只记可验证的事实。`[x]` = 已运行/已实测通过，`[ ]` = 未做，`[~]` = 部分完成。
 > 用于发布记录与交接，不写需求讨论。规则见 `AGENTS.md`，需求见 `PRD.md`。
 
@@ -28,9 +28,9 @@
 
 ## 2 接口契约
 
-- [x] `backend/app/schemas.py` 为契约唯一来源，共 32 条路径 / 39 个操作（含 05–10 的 mastery / errors / explain / tutoring / verify / mock-exams / flashcards 等 16 条，以及 Agent 独立改名 `PATCH /api/spaces/{space_id}/agent`）
+- [x] `backend/app/schemas.py` 为契约唯一来源，共 33 条路径 / 40 个操作（含 05–10 的 mastery / errors / explain / tutoring / verify / mock-exams / flashcards 等 16 条、Agent 独立改名 `PATCH /api/spaces/{space_id}/agent`，以及资料问答 `POST /api/spaces/{space_id}/agent/ask`）
 - [x] `scripts/export_contract.py` 导出 `contracts/openapi.json`
-- [x] `frontend/scripts/generate-contract.mjs` 生成 62 个 TS 类型
+- [x] `frontend/scripts/generate-contract.mjs` 生成 65 个 TS 类型
 - [x] `frontend/src/types.ts` 只做再导出，手写接口类型已删净
 - [x] 前端路由用 `buildPath("/api/...")` + `ApiRoute` 字面量约束，幻影接口编译期报错
 - [x] 契约测试：快照一致、路由存在、生成类型不漂移（3 项）
@@ -40,7 +40,7 @@
 - [x] 分层 `routers → services → repositories → models`，无反向依赖
 - [x] 统一错误信封 `{"error":{"code","message","details"}}`，禁裸 `HTTPException`
 - [x] 全局 500 兜底处理器补 `logger.exception`（带 `exc_info`），`tests/test_api.py` 断言 500 响应的同时日志里有堆栈；响应体 `details` 固定 `null`，不回传异常类名（`tests/test_api.py` 同时断言正文里没有异常类名）
-- [x] 错误码共 23 个，全部在 `app/errors.py`（另有 404/兜底分支里生成的 `ROUTE_NOT_FOUND`、`HTTP_<status>`，不是声明式错误码）：`INTERNAL_ERROR`/`VALIDATION_ERROR`/`SPACE_NOT_FOUND`/`SPACE_NAME_TAKEN`/`SPACE_NAME_MISMATCH`/`DOCUMENT_NOT_FOUND`/`DOCUMENT_NAME_TAKEN`/`DOCUMENT_FILE_MISSING`/`UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`INVALID_PDF`/`REVIEW_PAGE_NOT_FOUND`/`STUDY_TASK_NOT_FOUND`/`INGESTION_CONFLICT`/`CROSS_SPACE_ACCESS`/`LLM_NOT_CONFIGURED`/`RETRIEVAL_NOT_CONFIGURED`/`LLM_REQUEST_FAILED`/`TOPIC_NOT_FOUND`/`PRACTICE_SESSION_NOT_FOUND`/`PRACTICE_SESSION_CLOSED`/`ERROR_RECORD_NOT_FOUND`/`REVIEW_CARD_NOT_FOUND`/`UNSUPPORTED_EXPRESSION`（本轮 grep 复核）
+- [x] 错误码共 24 个（`AppError` 基类自带 `INTERNAL_ERROR`，另有 23 个子类声明各自 code；`ROUTE_NOT_FOUND`、`HTTP_<status>` 由 404/兜底分支生成，不在声明式错误码内）：`INTERNAL_ERROR`/`VALIDATION_ERROR`/`SPACE_NOT_FOUND`/`SPACE_NAME_TAKEN`/`SPACE_NAME_MISMATCH`/`DOCUMENT_NOT_FOUND`/`DOCUMENT_NAME_TAKEN`/`DOCUMENT_FILE_MISSING`/`UNSUPPORTED_MEDIA_TYPE`/`FILE_TOO_LARGE`/`INVALID_PDF`/`REVIEW_PAGE_NOT_FOUND`/`STUDY_TASK_NOT_FOUND`/`INGESTION_CONFLICT`/`CROSS_SPACE_ACCESS`/`LLM_NOT_CONFIGURED`/`RETRIEVAL_NOT_CONFIGURED`/`LLM_REQUEST_FAILED`/`TOPIC_NOT_FOUND`/`PRACTICE_SESSION_NOT_FOUND`/`PRACTICE_SESSION_CLOSED`/`ERROR_RECORD_NOT_FOUND`/`REVIEW_CARD_NOT_FOUND`/`UNSUPPORTED_EXPRESSION`（2027-01-02 重新统计：声明式子类 23 个 + 基类 1 个）
 - [x] 配置集中在 `app/config.py`，`APP_ENV`/`STORAGE_DIR`/`DATABASE_URL`/`VECTOR_DIMENSIONS` 等启动即校验，非法直接失败；`APP_VERSION` 已对齐文档版本 `0.6.0`，`backend/pyproject.toml` 的 `version` 同为 `0.6.0`（`frontend/package.json` 的 `version` 已由 `b5a89a7` 从 `0.1.0` 对齐到 `0.6.0`，依赖未动）
 - [x] SQLite 连接事件逐个连接设 `PRAGMA foreign_keys=ON`、`journal_mode=WAL`、`busy_timeout=5000`；`tests/test_database.py` 断言新连接 `journal_mode == "wal"`、`busy_timeout == 5000`、`foreign_keys == 1`，并断言 `dispose` 后重连仍生效
 - [x] 迁移 append-only：`0001`/`0002`/`0003`/`0004_practice_chain`（业务表 11 张），篡改已发布迁移启动即报错，老库可原地升级（`test_migrations.py` 断言 `0004` 与 5 张新表）
@@ -50,7 +50,7 @@
 - [x] 上传校验：扩展名 + MIME + `%PDF` 头 + 25MB 上限
 - [x] 后台解析队列：进程内单 Worker，状态机 `stored → parsing → ready/partial_ready/needs_review/failed`
 - [x] `POST /api/documents/{id}/reparse` 幂等重解析（`document_id` 为幂等键）
-- [x] 工具注册表 `backend/app/llm/tools.py` 提供 `ToolSpec`/`ToolRegistry`/`build_space_tools`，只注册空间内只读工具 `search_material`、`list_topics`（按 PRD D-21 保留）；**空间改为服务端按请求上下文注入**（`build_space_tools(space_id=...)` 必填），`space_id` 不再出现在模型可见参数表里，模型自带 `space_id` 一律 403 `CROSS_SPACE_ACCESS`，注入的空间不存在则 404 `SPACE_NOT_FOUND`，注入的嵌入服务/向量库缺失则 503 `RETRIEVAL_NOT_CONFIGURED`（`tests/test_llm.py` 两种降级形态各断言一次）；检索向量走 `FastEmbedVectorService.embed_query`（真实 `TextEmbedding.embed`，非虚构的 `embed()`）；**当前仍只有测试覆盖，无生产调用方**，未进入任何真实请求链路
+- [x] 工具注册表 `backend/app/llm/tools.py` 提供 `ToolSpec`/`ToolRegistry`/`build_space_tools`，只注册空间内只读工具 `search_material`、`list_topics`（按 PRD D-21 保留）；**空间改为服务端按请求上下文注入**（`build_space_tools(space_id=...)` 必填），`space_id` 不再出现在模型可见参数表里，模型自带 `space_id` 一律 403 `CROSS_SPACE_ACCESS`，注入的空间不存在则 404 `SPACE_NOT_FOUND`，注入的嵌入服务/向量库缺失则 503 `RETRIEVAL_NOT_CONFIGURED`（`tests/test_llm.py` 两种降级形态各断言一次）；检索向量走 `FastEmbedVectorService.embed_query`（真实 `TextEmbedding.embed`，非虚构的 `embed()`）；**已在生产链路启用**：资料问答 `AgentService.ask` 经 `build_space_tools` 调用 `search_material` 检索当前空间片段（2027-01-02 单元测试与真实本地模型请求均通过，见第 6、7 节）；`list_topics` 尚无生产调用方
 
 ## 4 前端
 
@@ -70,7 +70,9 @@
 - [x] 画像表单：考试日期、每日分钟、基础自评、薄弱考点多选、备注
 - [x] 统一请求封装 `api.ts`：错误信封解析、网络异常兜底、`limit/offset` 查询
 - [x] `tsc --noEmit` + `vite build` 通过（本机复跑：`useAsyncResource` 重构已入库，类型 0 报错，产物 3 文件）
-- [x] 浏览器实测：四标签切换正常，控制台零报错
+- [x] 浏览器实测：六标签切换正常，控制台零报错
+- [x] 品牌统一（2027-01-02）：页面标题与 description 改为 Study Buddy · 学习搭子、favicon 改为墨绿圆角方块上的浅色书本 + 浅绿对话气泡、侧栏显示 Study Buddy / 你的学习搭子、欢迎页文案对齐资料上传与提问、`frontend/package.json` 包名改为 `study-buddy-frontend`；`tsc --noEmit`、`vite build` 与质量门通过
+- [ ] 品牌改动未做真实浏览器复核（本轮避免重型浏览器/E2E，按内存吃紧要求暂缓）
 - [x] 空间深链接 `?space=<id>`（`frontend/src/useSpaceRoute.ts`）实测四种行为：带参数打开直达工作台、刷新后仍是同一空间不丢状态、后退回欢迎页/前进回工作台、不存在的 id 显示「找不到这个学习空间」且只能返回列表（用 `replaceState` 换掉坏记录，后退不会再打开）；用查询参数而非路径，因为后端没有 SPA fallback，深路径刷新拿不到 `index.html`
 - [x] 色值收敛：`styles.css` 现有 27 个语义令牌（`:root` 27 条含 `--serif` 与两个 `*-rgb` 通道，深色覆盖 26 条），令牌定义行之外无裸十六进制与 `rgba()`（本轮 grep 复核，组件内 0 处；收敛前的「113 个裸十六进制 + 16 处 `rgba()`」为当时统计）
 - [x] 深色模式跟随系统并支持显式切换：`@media (prefers-color-scheme: dark)` 只翻转令牌值，`:root[data-theme="dark"]` / `:root[data-theme="light"]` 覆盖设置页选择，`theme-color` 与 `color-scheme` 同步
@@ -94,6 +96,10 @@
 - [x] 切片段产出分布（口径：按「该文档是否产出 ≥1 个切片段」计，不等于「整份可用」）：28 份中 9 份有切片段、19 份为 0，其中 17 份是试卷/答案的全页坏字符超阈或扫描件；有产出的也多为零散页，只有《1元四六级资料包》88/97 页、《四级模拟1试题》8/8 页接近整份可用
 - [x] 风险主因定量（本轮实测页数）：`bad_character_ratio_exceeded` 202 页、`private_use_area` 198 页、`unreliable_table_structure` 32 页，另有 `replacement_character` 15 页、`insufficient_visible_text` 4 页（答题卡）；同页可命中多条原因，故合计大于 329 页
 - [x] 结论：单靠本地解析覆盖不了真实素材，视觉模型通道是必需项；未配置模型时这些页保持隔离、不入检索；本机未配置 `LLM_BASE_URL` 时 `start_preview.py` 默认注入本地 Ollama 文本与视觉模型参数
+- [x] 资料问答链路（2027-01-02）：`POST /api/spaces/{space_id}/agent/ask` + `AgentService.ask`；`build_space_tools` 调用 `search_material` 检索当前空间片段（limit=6、片段截断 400 字），模型结构化输出 `{answer, citations:[{page, excerpt}]}`；服务端归一化空白后逐条校验 page 对应且 excerpt 包含于检索片段，丢弃无效引用并给 warning，最多保留 4 条，answer 截断 4000、excerpt 截断 300；无检索命中返回引导文案且不调用模型；未配置模型抛 `LLM_NOT_CONFIGURED`；空间不存在 404
+- [x] 资料问答真实链路验证（2027-01-02，本地 `qwen3.5:9b` + `LLM_REASONING_EFFORT=none`）：已有空间「高等数学 A」请求 11.82 秒返回正确回答，1 条 page 10 引用通过校验、1 条被过滤并 warning；临时空间上传 `math-review.pdf` 入库 `stored → parsing → ready`（5 页 `ready_text`、`chunk_count=5`、`vector_count=5`），问答 39.05 秒返回正确回答，4 条引用通过校验（页 1/2/3/5）、1 条被过滤并 warning；删除临时空间 204 无残留；默认思考模式下同一请求 300 秒读超时（`ReadTimeout`），远程 API 未实测
+- [x] 解析中删除空间/文档（2027-01-02 修复）：删除 DB 提交成功后、外部清理前经 `IngestionQueue.cancel` 通知 Worker 协作取消（`submit` 对同一文档去重）；`ingest_document` 在解析/高级解析/嵌入前后检查取消回调，`VisionAdvancedParser.parse_pages` 逐页检查；Worker 取消或发现文档已删除后清理向量、`storage/parsed` 目录、PDF 与空空间目录；文件被占用时 `remove_tree`/`remove_file` 记录告警不再返回 500。回归：`test_delete_while_parsing_cancels_worker_without_residue`（space/document 两组，覆盖正常返回到取消检查与 `IngestionCancelled` 两种路径）、`test_ingest_document_aborts_before_parse_when_cancelled`、`test_vision_parser_stops_between_pages_when_cancelled`，Windows 实测删除返回 204 且最终无目录/向量残留
+- [ ] 旧六标签从界面移除与新空间页布局：已确认只从界面移除、后端保留，具体方案待用户确认，尚未动手
 
 ## 6 考点 / 计划 / 画像
 
@@ -117,11 +123,11 @@
 - [x] 10 互动抽背卡：从考点生成正反面卡片，`(space_id, front)` 去重；自评记得/忘记只更新 `due_on`/`interval_days`/`lapses`，`topic_mastery` 不变（D-15 断言通过）；`test_flashcards_schedule_reviews_without_touching_mastery` 覆盖
 - [x] 前端练习/抽背卡面板接线：`api.ts` 新增 14 个方法（练习会话创建/提交两个后端路由保留在契约中，前端未用故不封装）、`types.ts` 增补类型别名，组件测试 `PracticePanel.test.tsx`（6 项）与 `FlashcardsPanel.test.tsx`（2 项）
 - [x] 独立复核修订（2027-01-01）：修掉提交接口 `resolved_errors` 恒为 0、验算复数中间结果 500/误判、空讲题会话结束写 0/0 掌握度、练习提交未限制会话类型、验算写入未包在事务 try 内、显式空 `topic_ids` 误报无考点、抽背卡待复习数最多显示 100、切换考点未结束讲题会话 8 处；前端删除未使用的两个 `api.ts` 方法；补 4 项回归测试（后端 2、前端 1 新增 + 断言加强 1）
-- [ ] 06–10 的模型增强（自由对话、工具注册表接入生产请求）、05 的 `_llm_sections` 单元测试与远程 API 实测：**未做**，06–10 仍为本地确定性通道；05 的模型讲解分支已用本地 `qwen3.5:9b` 实测通过（见上条）
+- [ ] 06–10 的模型增强（多轮自由对话、更多工具接入生产请求）、05 的 `_llm_sections` 单元测试与远程 API 实测：**未做**，06–10 仍为本地确定性通道；05 的模型讲解分支已用本地 `qwen3.5:9b` 实测通过（见上条）；资料问答 `/agent/ask` 已接入 `search_material` 生产链路（单轮，真实本地非思考模型验证通过，见第 5 节）
 
 ## 7 测试
 
-- [x] `pytest` 80 项全部通过（2027-01-02 Windows 11 + Python 3.12 复跑；含 `test_practice.py` 10 项覆盖 05–10、空间隔离与复核回归、风险页详情接口回归、Agent 独立改名回归，以及本轮新增的模型/思考策略/视觉模型配置回归）
+- [x] `pytest` 90 项全部通过（2027-01-02 Windows 11 + Python 3.12 复跑；含 `test_practice.py` 10 项覆盖 05–10、空间隔离与复核回归、风险页详情接口回归、Agent 独立改名回归，以及本轮新增的模型/思考策略/视觉模型配置回归、`test_agent.py` 6 项资料问答与引用校验/跨空间隔离回归、解析中删除空间/文档的取消与残留清理回归）
 - [x] 导入健康检查 2 项：模块导入、类体注解不得被同名方法遮蔽（正反向验证，移除修复后能抓到 5 处）
 - [x] 契约测试 3 项（快照、路由、类型漂移）
 - [x] 迁移测试 3 项（顺序幂等、篡改拦截、老库升级）
@@ -129,11 +135,12 @@
 - [x] 全局 500 处理器 1 项（错误信封 + 堆栈落日志）
 - [x] 集成测试：唯一冲突、分页、级联删除、空间隔离、状态流转
 - [x] LLM 客户端 10 项（结构化输出、schema 降级、非法 JSON、服务端 5xx、未配置、文本模型与 `reasoning_effort=none` 采样、按调用覆盖、思考开启时沿用模型默认温度、未配置时不传 `reasoning_effort`/`temperature`、环境变量模型配置）
+- [x] 资料问答测试 `test_agent.py`（6 项，2027-01-02）：真实 SQLite + 迁移 + `VectorStore` + 注入嵌入，LLM 边界用 `httpx.MockTransport`；覆盖检索与引用校验、跨空间隔离且 prompt 不含他空间片段、编造引用被过滤并 warning、无命中不调模型、未配置模型报错、空间不存在；路由 422/404 另断言
 - [x] 工具注册表 6 项，全部行为断言（重复注册与未知工具被拒、检索真跑一次命中限定在当前空间、考点只返回当前空间、模型自带 `space_id` 被 403 拒绝、注入空间不存在被 404 拒绝、缺嵌入/向量库报 503）；嵌入侧 2 项（`embed_query` 走 `TextEmbedding.embed`、维度不符报错）
-- [x] 视觉解析 8 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错、独立视觉模型配置与关闭）
+- [x] 视觉解析 10 项（无适配器时风险页隔离、风险页解锁、失败页留在待复核、公式块结构化、单页失败记录、越界页忽略、未配置报错、独立视觉模型配置与关闭、解析前取消中止且不建产物、视觉解析逐页检查取消）
 - [x] lint 基线钉在 `backend/pyproject.toml`：`ruff check app tests` 全绿（E/F/I/UP/B/SIM/RUF，豁免 B008 与迁移文件 E501）
-- [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；2027-01-02 本轮复跑 7/7 全绿（退出码 0，后端 80 项、前端 33 项、扫描 88 个文件 0 命中、2 个 assets、契约无漂移）
-- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，本轮复跑扫描 88 个文件 0 命中
+- [x] 质量门脚本 `scripts/quality_gate.py` 七步顺序：lint → 类型 → 后端测试 → 前端组件测试 → 构建 → 安全扫描 → 产物与契约；2027-01-02 最新复跑 7/7 全绿（退出码 0，后端 90 项、前端 33 项 / 9 文件、扫描 90 个文件 0 命中、2 个 assets、契约 33 路径 / 65 类型无漂移）
+- [x] 安全扫描 8 条规则（SEC001–SEC008）反向自测全部命中，2027-01-02 最新复跑扫描 90 个文件 0 命中
 - [x] 前端组件测试 33 例 / 9 文件（`vitest` + jsdom + `@testing-library/react`）：六面板渲染、空态、错误重试、`useAsyncResource`、建空间空名称校验、待复核页查看器（草图骨架/翻页/键盘/失败重试/空态）、智能体默认同名与独立改名、设置切换主题/减少动效并持久化、练习闭环（讲透/讲题/验算/错题重练/模拟卷/切换考点收口会话）与抽背卡自评；重复文案用 `within` 按行收窄（2027-01-01 本机 `npm run test` 全绿）
 - [x] Playwright E2E 7 条打真实后端（提交 `0e8ac09` 起，实测记录见 `7fba994`；2027-01-01 补齐练习/抽背卡与新验收修复后复跑 7 passed）：建空间 → 上传 PDF → 已入库（单页 PDF 约 6 秒，校验 PDF 文档形与折角 SVG）、`?space=<id>` 直达与刷新前进后退不丢空间、坏 id 显示错误态、画像「基础自评」键盘焦点环、智能体默认同名与独立改名且刷新保持、设置切换深色/减少动效且刷新保持、练习面板闭环（讲透/讲题/验算/错题重练/模拟卷）、抽背卡生成/翻面自评/刷新持久化；用临时 `STORAGE_DIR` + SQLite 隔离，不碰本地真实数据
 - [x] 练习与抽背卡面板的 Playwright E2E 已补齐（2027-01-01，`frontend/e2e/practice-panels.spec.ts`）：真实后端建空间/上传/解析/归纳后，从界面走通讲透、1v1 讲题（答对并结束）、高数验算错题进错题本并重练攻克、模拟卷生成作答批改；抽背卡生成、显示答案、记得自评后刷新仍生效；`npm run test:e2e` 7 passed
@@ -226,7 +233,7 @@
 - [x] `python scripts/quality_gate.py` 在提交 `e383b8e` 上六步全绿（当时质量门为六步，现为七步），当时 49 项测试通过；本轮复跑 `pytest` 为 62 项通过
 - [x] 交接时未提交的前端重构已收尾：`frontend/src/useAsyncResource.ts` 已纳入 git，`api.ts` 与四个面板改动随前端提交入库，`tsc --noEmit` 0 报错
 - [x] `python scripts/start_preview.py` 起服务，`/api/health` 与 `/` 均返回 200
-- [x] 浏览器实测：空间列表、四面板切换正常，控制台无报错
+- [x] 浏览器实测：空间列表、六面板切换正常，控制台无报错
 - [x] 接口冒烟实测：建空间 201、重名 409、缺空间 404、上传 PDF → 解析 3 页 → 3 条向量 → `ready`、考点归纳 9 条、画像 200、计划生成 21 条任务
 - [x] 嵌入模型走 `HF_ENDPOINT=https://hf-mirror.com` 下载成功（11.7 秒，512 维）；直连 HuggingFace 会 SSL 失败
 - [x] `.gitattributes` 钉死 `eol=lf` 并给契约生成器加换行归一化，修掉 Windows 上 `core.autocrlf` 导致的契约测试误报

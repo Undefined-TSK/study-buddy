@@ -143,7 +143,7 @@ function AppContent() {
           <section className="welcome-panel">
             <div className="welcome-copy">
               <h1>{spaces.length === 0 && !loading ? "从第一间学习空间开始。" : "为一门课，留一张安静的书桌。"}</h1>
-              <p>选择或新建学习空间，管理课程 PDF、考点与复习计划。</p>
+              <p>选择或新建学习空间，上传课程资料，向你的专属学习搭子提问。</p>
               <button type="button" className="button button--primary" onClick={openCreate}>
                 <Plus size={18} aria-hidden="true" />
                 新建学习空间

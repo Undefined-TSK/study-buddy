@@ -7,7 +7,7 @@ import fitz
 import httpx
 import pytest
 from app.config import Settings
-from app.ingestion import ingest_document, parse_pdf
+from app.ingestion import IngestionCancelled, ingest_document, parse_pdf
 from app.llm.client import LlmClient
 from app.llm.vision_parser import VisionAdvancedParser, build_advanced_parser
 
@@ -210,3 +210,35 @@ def test_vision_parser_ignores_out_of_range_pages(tmp_path: Path):
     make_image_only_pdf(pdf_path)
     parser = VisionAdvancedParser(vision_client(lambda request: pytest.fail("不应请求")))
     assert parser.parse_pages(pdf_path, [9]) == {}
+
+
+def test_ingest_document_aborts_before_parse_when_cancelled(tmp_path: Path):
+    pdf_path = tmp_path / "scan.pdf"
+    make_image_only_pdf(pdf_path)
+    with pytest.raises(IngestionCancelled):
+        ingest_document(
+            pdf_path,
+            "space-1",
+            "doc-cancelled",
+            storage_dir=tmp_path / "storage",
+            probe_only=True,
+            is_cancelled=lambda: True,
+        )
+    assert not (tmp_path / "storage" / "parsed" / "doc-cancelled").exists()
+
+
+def test_vision_parser_stops_between_pages_when_cancelled(tmp_path: Path):
+    pdf_path = tmp_path / "scan.pdf"
+    make_image_only_pdf(pdf_path)
+    checks = 0
+
+    def should_cancel() -> bool:
+        nonlocal checks
+        checks += 1
+        return True
+
+    parser = VisionAdvancedParser(
+        vision_client(lambda request: pytest.fail("取消后不应请求模型"))
+    )
+    assert parser.parse_pages(pdf_path, [1], should_cancel=should_cancel) == {}
+    assert checks == 1

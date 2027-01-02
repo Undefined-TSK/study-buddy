@@ -1,7 +1,6 @@
 """资料业务逻辑：上传流式落盘、唯一性翻译、外部资源清理、解析编排。"""
 
 import json
-import shutil
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -32,7 +31,13 @@ from app.schemas import (
     PaginationQuery,
     RiskPageDetail,
 )
-from app.services.storage import document_file, manifest_path, parsed_dir
+from app.services.storage import (
+    document_file,
+    manifest_path,
+    parsed_dir,
+    remove_file,
+    remove_tree,
+)
 
 CHUNK_SIZE = 1024 * 1024
 PDF_MAGIC = b"%PDF"
@@ -167,9 +172,11 @@ class DocumentService:
         path = document_file(self.storage_dir, space_id, document_id)
         self.documents.delete(document)
         self.session.commit()
+        if self.ingestion_queue is not None:
+            self.ingestion_queue.cancel(document_id)
         self.vector_store.delete_document_points(space_id, document_id)
-        path.unlink(missing_ok=True)
-        shutil.rmtree(parsed_dir(self.storage_dir, document_id), ignore_errors=True)
+        remove_file(path)
+        remove_tree(parsed_dir(self.storage_dir, document_id))
 
     def content_path(self, document_id: str) -> Path:
         document = self.get(document_id)

@@ -88,6 +88,28 @@ class AgentResponse(BaseModel):
     updated_at: UtcDatetime
 
 
+class AgentAskRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def trim_message(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class AgentCitation(BaseModel):
+    document_id: str | None
+    document_name: str | None
+    page: int
+    excerpt: str
+
+
+class AgentAskResponse(BaseModel):
+    answer: str
+    citations: list[AgentCitation]
+    warnings: list[str]
+
+
 class SpaceResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -1,11 +1,14 @@
 import json
 import logging
+import threading
+import time
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 from app.config import Settings
 from app.errors import register_error_handlers
+from app.ingestion import IngestionCancelled
 from app.main import create_app
 from app.models import Agent, Document, Space
 from fastapi import FastAPI
@@ -239,6 +242,89 @@ def test_correct_delete_cascades_database_files_and_both_vector_collections(
         assert session.scalar(select(func.count()).select_from(Space)) == 1
         assert session.scalar(select(func.count()).select_from(Agent)) == 1
         assert session.scalar(select(func.count()).select_from(Document)) == 0
+
+
+@pytest.mark.parametrize("target", ["space", "document"])
+def test_delete_while_parsing_cancels_worker_without_residue(
+    tmp_path: Path, monkeypatch, target: str
+):
+    started = threading.Event()
+    release = threading.Event()
+    holder: dict = {}
+
+    def blocking_ingest(path, space_id, document_id, **kwargs):
+        started.set()
+        try:
+            with path.open("rb"):
+                release.wait(10)
+                parsed_dir = tmp_path / "storage" / "parsed" / document_id
+                parsed_dir.mkdir(parents=True, exist_ok=True)
+                (parsed_dir / "manifest.json").write_text("{}", encoding="utf-8")
+                holder["vector_store"].client.upsert(
+                    collection_name="material_vectors",
+                    points=[
+                        models.PointStruct(
+                            id=77,
+                            vector=[0.5] * TEST_DIMENSIONS,
+                            payload={"space_id": space_id, "document_id": document_id},
+                        )
+                    ],
+                )
+                holder["cancelled_seen"] = bool(kwargs["is_cancelled"]())
+                if target == "document" and holder["cancelled_seen"]:
+                    raise IngestionCancelled()
+        finally:
+            release.set()
+        return {
+            "status": "ready",
+            "page_count": 1,
+            "risk_pages": [],
+            "chunk_count": 1,
+            "vector_count": 1,
+        }
+
+    monkeypatch.setattr(
+        "app.services.ingestion_queue.ingest_document", blocking_ingest
+    )
+    with TestClient(create_app(build_settings(tmp_path, auto_ingest=True))) as client:
+        holder["vector_store"] = client.app.state.vector_store
+        space = create_space(client)
+        document = upload_pdf(client, space["id"])
+        assert started.wait(5), "后台解析未启动"
+
+        try:
+            if target == "space":
+                response = client.request(
+                    "DELETE",
+                    f"/api/spaces/{space['id']}",
+                    json={"confirm_name": space["name"]},
+                )
+            else:
+                response = client.delete(f"/api/documents/{document['id']}")
+        finally:
+            release.set()
+        assert response.status_code == 204
+
+        parsed_dir = tmp_path / "storage" / "parsed" / document["id"]
+        space_directory = tmp_path / "storage" / "spaces" / space["id"]
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and (
+            parsed_dir.exists()
+            or space_directory.exists()
+            or holder["vector_store"].client.retrieve("material_vectors", ids=[77])
+        ):
+            time.sleep(0.05)
+
+        assert holder["cancelled_seen"] is True
+        assert not parsed_dir.exists()
+        assert holder["vector_store"].client.retrieve("material_vectors", ids=[77]) == []
+        if target == "space":
+            assert not space_directory.exists()
+            assert client.get(f"/api/spaces/{space['id']}").status_code == 404
+        else:
+            assert not space_directory.joinpath(f"{document['id']}.pdf").exists()
+            assert client.get(f"/api/spaces/{space['id']}").status_code == 200
+            assert client.get(f"/api/documents/{document['id']}").status_code == 404
 
 
 def test_delete_space_leaves_no_parsed_residue(

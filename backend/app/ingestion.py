@@ -4,7 +4,7 @@ import json
 import re
 import unicodedata
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,6 +19,10 @@ PARSER_NAME = "pymupdf-native-blocks"
 PARSER_VERSION = fitz.VersionBind
 VISION_PARSER_NAME = "llm-vision-structured"
 PAGE_STATUSES = ("ready_text", "needs_ocr", "needs_advanced_parse", "blank")
+
+
+class IngestionCancelled(Exception):
+    """解析任务被调用方取消，Worker 负责清理残留产物。"""
 
 
 @dataclass(slots=True)
@@ -45,7 +49,10 @@ class AdvancedParser(Protocol):
     """Future local or explicitly authorized advanced page parser boundary."""
 
     def parse_pages(
-        self, pdf_path: Path, page_numbers: list[int]
+        self,
+        pdf_path: Path,
+        page_numbers: list[int],
+        should_cancel: Callable[[], bool] | None = None,
     ) -> dict[int, dict[str, Any]]: ...
 
 
@@ -569,6 +576,7 @@ def _apply_advanced_parse(
     pdf_path: Path,
     advanced_parser: AdvancedParser | None,
     config: IngestionConfig,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
     """把风险页交给高级解析器，成功的页面才补产出 chunks。"""
     manifest = parsed.manifest
@@ -590,7 +598,12 @@ def _apply_advanced_parse(
         return summary
 
     try:
-        results = advanced_parser.parse_pages(Path(pdf_path), risk_pages)
+        if should_cancel is None:
+            results = advanced_parser.parse_pages(Path(pdf_path), risk_pages)
+        else:
+            results = advanced_parser.parse_pages(
+                Path(pdf_path), risk_pages, should_cancel=should_cancel
+            )
     except Exception as error:  # 外部解析失败不能影响已完成的本地解析结果
         summary["status"] = "failed"
         summary["error"] = f"{type(error).__name__}: {error}"[:300]
@@ -684,10 +697,20 @@ def ingest_document(
     vector_store: Any = None,
     embedding_service: Any = None,
     advanced_parser: AdvancedParser | None = None,
+    is_cancelled: Callable[[], bool] | None = None,
 ) -> dict[str, Any]:
+    def raise_if_cancelled() -> None:
+        if is_cancelled is not None and is_cancelled():
+            raise IngestionCancelled()
+
     config = config or IngestionConfig()
+    raise_if_cancelled()
     parsed = parse_pdf(pdf_path, document_id, storage_dir, space_id, config)
-    advanced = _apply_advanced_parse(parsed, Path(pdf_path), advanced_parser, config)
+    raise_if_cancelled()
+    advanced = _apply_advanced_parse(
+        parsed, Path(pdf_path), advanced_parser, config, is_cancelled
+    )
+    raise_if_cancelled()
     resolved_pages = set(advanced.get("parsed_pages", []))
     unresolved_pages = [
         page for page in parsed.manifest["risk_pages"] if page not in resolved_pages
@@ -717,12 +740,14 @@ def ingest_document(
             service = embedding_service or FastEmbedVectorService(
                 store, Path(models_dir) if models_dir else DEFAULT_MODELS_DIR
             )
+            raise_if_cancelled()
             vector_count = service.embed_and_upsert(
                 document_id=document_id,
                 space_id=space_id,
                 source_sha256=parsed.manifest["source_sha256"],
                 chunks=parsed.chunks,
             )
+            raise_if_cancelled()
             embedding_result["status"] = "upserted"
             embedding_result["vector_count"] = vector_count
         finally:

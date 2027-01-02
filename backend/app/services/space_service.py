@@ -1,6 +1,5 @@
 """空间业务逻辑：事务边界、唯一性翻译、级联清理编排。"""
 
-import shutil
 from pathlib import Path
 
 from sqlalchemy.exc import IntegrityError
@@ -10,14 +9,22 @@ from app.errors import SpaceNameMismatch, SpaceNameTaken, SpaceNotFound
 from app.models import Agent, Space
 from app.repositories.spaces import SpaceRepository
 from app.schemas import Page, PaginationQuery, SpaceResponse
-from app.services.storage import parsed_dir, space_dir
+from app.services.storage import parsed_dir, remove_tree, space_dir
 
 
 class SpaceService:
-    def __init__(self, session: Session, storage_dir: Path, vector_store) -> None:
+    def __init__(
+        self,
+        session: Session,
+        storage_dir: Path,
+        vector_store,
+        *,
+        ingestion_queue=None,
+    ) -> None:
         self.session = session
         self.storage_dir = Path(storage_dir)
         self.vector_store = vector_store
+        self.ingestion_queue = ingestion_queue
         self.spaces = SpaceRepository(session)
 
     def list(self, pagination: PaginationQuery) -> Page[SpaceResponse]:
@@ -71,14 +78,15 @@ class SpaceService:
         document_ids = [document.id for document in space.documents]
         self.spaces.delete(space)
         self.session.commit()
-        # 记录已提交后再清理外部资源：向量与文件清理失败不影响一致性，可重跑
+        # 记录已提交后再取消解析任务并清理外部资源：向量与文件清理失败不影响一致性，可重跑。
+        # 解析中的文件可能被 Worker 占用，删除交由 Worker 退出后补偿清理。
+        if self.ingestion_queue is not None:
+            for document_id in document_ids:
+                self.ingestion_queue.cancel(document_id)
         self.vector_store.delete_space_points(space_id)
-        if directory.exists():
-            shutil.rmtree(directory)
+        remove_tree(directory)
         for document_id in document_ids:
-            shutil.rmtree(
-                parsed_dir(self.storage_dir, document_id), ignore_errors=True
-            )
+            remove_tree(parsed_dir(self.storage_dir, document_id))
 
     def _commit_unique(self, name: str) -> None:
         try:
