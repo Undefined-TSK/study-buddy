@@ -32,7 +32,6 @@ class IngestionQueue:
         session_factory: sessionmaker,
         vector_store: Any,
         settings: Settings,
-        embedding_service: Any = None,
     ) -> None:
         self.session_factory = session_factory
         self.vector_store = vector_store
@@ -40,7 +39,7 @@ class IngestionQueue:
         self._executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="ingestion"
         )
-        self._embedding_service = embedding_service
+        self._embedding_service: Any = None
         self._lock = threading.Lock()
         self._state_lock = threading.Lock()
         self._scheduled: set[str] = set()

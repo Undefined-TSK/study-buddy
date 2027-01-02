@@ -4,7 +4,6 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.services.agent_service import AgentService
 from app.services.document_service import DocumentService
 from app.services.exam_service import MockExamService
 from app.services.explain_service import ExplainService
@@ -48,17 +47,6 @@ def get_topic_service(
     request: Request, session: Session = Depends(get_db)
 ) -> TopicService:
     return TopicService(session, request.app.state.settings)
-
-
-def get_agent_service(
-    request: Request, session: Session = Depends(get_db)
-) -> AgentService:
-    return AgentService(
-        session,
-        request.app.state.settings,
-        request.app.state.vector_store,
-        request.app.state.embedding_service,
-    )
 
 
 def get_profile_service(

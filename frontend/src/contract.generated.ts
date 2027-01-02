@@ -1,23 +1,6 @@
 // 由 scripts/generate-contract.mjs 依据 contracts/openapi.json 生成，请勿手改。
 // 重新生成：npm run contract
 
-export type AgentAskRequest = {
-  message: string;
-};
-
-export type AgentAskResponse = {
-  answer: string;
-  citations: AgentCitation[];
-  warnings: string[];
-};
-
-export type AgentCitation = {
-  document_id: string | null;
-  document_name: string | null;
-  excerpt: string;
-  page: number;
-};
-
 export type AgentNameRequest = {
   display_name: string;
 };
@@ -500,7 +483,6 @@ export const apiRoutes = [
   "/api/spaces",
   "/api/spaces/{space_id}",
   "/api/spaces/{space_id}/agent",
-  "/api/spaces/{space_id}/agent/ask",
   "/api/spaces/{space_id}/documents",
   "/api/spaces/{space_id}/errors",
   "/api/spaces/{space_id}/errors/{error_id}/retry",

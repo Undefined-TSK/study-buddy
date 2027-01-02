@@ -9,10 +9,9 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import APP_VERSION, Settings
 from app.database import Database
-from app.embedding import FastEmbedVectorService
 from app.errors import register_error_handlers
 from app.migrations import apply_migrations, current_version
-from app.routers import agent, documents, practice, spaces, study
+from app.routers import documents, practice, spaces, study
 from app.schemas import ErrorResponse, HealthResponse
 from app.services.ingestion_queue import IngestionQueue
 from app.vector_store import MATERIAL_COLLECTION, SPACE_PROFILE_COLLECTION, VectorStore
@@ -37,19 +36,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         vector_store = VectorStore(settings.qdrant_path, settings.vector_dimensions)
         app.state.vector_store = vector_store
-        embedding_service = FastEmbedVectorService(vector_store, settings.models_dir)
-        app.state.embedding_service = embedding_service
         app.state.ingestion_queue = IngestionQueue(
-            app.state.database.session_factory,
-            vector_store,
-            settings,
-            embedding_service=embedding_service,
+            app.state.database.session_factory, vector_store, settings
         )
         try:
             yield
         finally:
             app.state.ingestion_queue.shutdown()
-            app.state.embedding_service = None
             vector_store.close()
 
     app = FastAPI(
@@ -67,7 +60,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.database = Database(settings.database_url)
     app.state.vector_store = None
-    app.state.embedding_service = None
     app.state.ingestion_queue = None
 
     app.add_middleware(
@@ -79,7 +71,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(spaces.router)
     app.include_router(documents.router)
-    app.include_router(agent.router)
     app.include_router(study.router)
     app.include_router(practice.router)
 
